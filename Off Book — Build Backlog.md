@@ -50,7 +50,7 @@ Plain chess is a milestone, not a product: only the developer plays it, and noth
 **Hosting and accounts**
 
 - [ ] **P2-01 Staging environment.** Container Apps and Azure Database for PostgreSQL for staging, defined as code and deployed from GitHub Actions. Secrets in Key Vault. Staging only until launch, sized for the least cost; production is X-11. Written 27 November 2026, awaiting a subscription: `infra/main.bicep` and `staging.bicepparam` (placeholders for the budget and its email), `.github/workflows/deploy-staging.yml` (skips itself until the `staging` environment's variables are set), and the app and migration images, which CI builds and runs against the compose database on every push. Set-up steps are in the README. Known gap: Container Apps starts a new revision before stopping the old one, so during a deploy two server processes briefly hold the same live games, and the new one loads them before the old one has saved its last moves; P2-26 now handles this with a hand-over.
-- [ ] **P2-02 Sign in with Lichess.** OAuth 2 with PKCE against Lichess (D-09). `User` with Off Book's own id, handle and status; `Identity` links a Lichess account id to it. Sign-in also asks for `email:read` (D-17): the address, which a Lichess account may lack, is read from `/api/account/email` and kept on `User`, refreshed at every sign-in. Off Book issues its own session, and the Lichess token is discarded once the account id and email are read. A development-only sign-in for the seed's test users (P2-20), refused outside the local stack, so one person can play both sides.
+- [ ] **P2-02 Sign in with Lichess.** OAuth 2 with PKCE against Lichess (D-09). `User` with Off Book's own id, handle and status; `Identity` links a Lichess account id to it. The handle is chosen by the player at first sign-in, not copied from Lichess, so it does not reveal their Lichess account (decided 16 December 2026); it follows lila's username rules, 2 to 20 letters, digits, `_` and `-`, starting with a letter, and is unique ignoring case. Sign-in also asks for `email:read` (D-17): the address, which a Lichess account may lack, is read from `/api/account/email` and kept on `User`, refreshed at every sign-in. Off Book issues its own session, and the Lichess token is discarded once the account id and email are read. A development-only sign-in for the seed's test users (P2-20), refused outside the local stack, so one person can play both sides.
 
 **Rules**
 
@@ -67,7 +67,7 @@ Plain chess is a milestone, not a product: only the developer plays it, and noth
 - [x] **P2-10 Abandonment.** The disconnected player's clock runs; after the grace period the opponent may claim a win or a draw.
 - [x] **P2-11 Game events.** `game.started`, `game.finished` and `game.aborted`, published within the process after the change is saved. No outbox, as in lila (D-03).
 - [x] **P2-12 Game record.** The `Game` row is created when the game starts, with starting FEN, players and time control. While the game is played it holds the moves and each side's clock history, and it gets the result and termination when the game ends. No PGN file is stored: PGN is built from the row (P2-18), as lila does (D-02). Later phases add the pool, band, pairing, calibration and match fields.
-- [ ] **P2-13 Challenge links.** A private link carrying time control and starting FEN, the standard position by default, so games can be played before any pairing exists (D-04). Decide whether it survives as a feature.
+- [ ] **P2-13 Challenge links.** A private link carrying time control and starting FEN, the standard position by default, so games can be played before any pairing exists (D-04). The creator picks one of Lichess's time-control presets and a colour, or random, and whoever opens the link first and accepts plays them; the game takes the challenge's id, as in lila. Decided 16 December 2026: the link survives the lobby as the way to play a friend (P3-12).
 
 **Game actions** (added 27 November 2026, following lila's round)
 
@@ -113,7 +113,7 @@ Exit test: pool v1 is published, with every band intended for launch clearing D-
 - [ ] **P3-09 First-move timers.** White's, then Black's, restarted on every redraw; deadlines persisted so a restart resumes them. Expiry counts an abort against the player who did not move.
 - [ ] **P3-10 Abort limit.** At three consecutive aborts the abort control is disabled, but an unused redraw still works. Any finished game resets both players' counters.
 - [ ] **P3-11 Position draw.** Sample from the band in the current pool version, excluding positions either player has had within the exclusion window. In Balanced, colour is a fair coin independent of the position (D-13).
-- [ ] **P3-12 Band challenges.** Challenge links (P2-13) carry band and side and open a pairing, so pool games are playable before the lobby exists (D-04).
+- [ ] **P3-12 Band challenges.** Challenge links (P2-13) carry band and side and open a pairing, so pool games are playable before the lobby exists (D-04). From here on a link's position is drawn from the pool like any other game's, and a custom FEN is no longer offered; a 10+0 link is rated, other presets are not, since only 10+0 has a rating at launch (decided 16 December 2026).
 - [ ] **P3-13 Pool fields on games.** `Game` records the position, pool version, each player's band and the pairing id.
 
 **Client**
@@ -166,7 +166,7 @@ Exit test: players find games through the lobby alone, and a collusion case can 
 **Integrity**
 
 - [ ] **P5-09 Flags and review queue.** `Flag` on a player, pair or game, with a status workflow and an admin screen to review evidence and decide.
-- [ ] **P5-10 Collusion signals.** Repeat pairings, rematches included; the better side resigning, flagging or blundering early; takebacks granted in rated games; account age; device signals. *Needs X-05 for device signals.*
+- [ ] **P5-10 Collusion signals.** Repeat pairings, rematches included, though rated games between friends by challenge link are allowed and expected (decided 16 December 2026); the better side resigning, flagging or blundering early; takebacks granted in rated games; account age; device signals. *Needs X-05 for device signals.*
 - [ ] **P5-11 Void action.** From the review screen, runs P4-17 and records who voided what and why.
 - [ ] **P5-12 Abort-shopping report.** Abort and redraw patterns per player, set against the positions they declined.
 - [ ] **P5-13 Fair-play policy.** Public page: what is checked, what happens, how to appeal.
