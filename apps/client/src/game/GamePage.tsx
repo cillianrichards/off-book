@@ -8,6 +8,7 @@ import type { Api } from '@lichess-org/chessground/api';
 import type { Key, MoveMetadata } from '@lichess-org/chessground/types';
 import type { Colour, Promotion as Piece, Square } from '@off-book/rules';
 
+import { usePlayers } from '../players.ts';
 import { Board } from './Board.tsx';
 import { boardConfig } from './board-config.ts';
 import { connectToGame, type ConnectionStatus, type GameConnection, gameSocketUrl } from './connection.ts';
@@ -102,6 +103,7 @@ export function GamePage({ id }: { readonly id: string }) {
   );
 
   const position = useMemo(() => (round === undefined ? undefined : positionOf(round)), [round]);
+  const names = usePlayers(round === undefined ? [] : [round.game.players.white, round.game.players.black]);
   const config = useMemo(
     () => (round === undefined || position === undefined ? undefined : boardConfig(round, position)),
     [round, position],
@@ -115,7 +117,11 @@ export function GamePage({ id }: { readonly id: string }) {
   return (
     <div className="game">
       <div className="game-board">
-        <Player name={round.game.players[opponent]} colour={opponent} connected={round.opponent.connected} />
+        <Player
+          name={names[round.game.players[opponent]] ?? '…'}
+          colour={opponent}
+          connected={round.opponent.connected}
+        />
         <Board
           config={config}
           onMove={onMove}
@@ -138,7 +144,11 @@ export function GamePage({ id }: { readonly id: string }) {
             )
           }
         />
-        <Player name={round.game.players[round.you]} colour={round.you} connected={status === 'open'} />
+        <Player
+          name={names[round.game.players[round.you]] ?? '…'}
+          colour={round.you}
+          connected={status === 'open'}
+        />
       </div>
       <aside className="game-side">
         <MoveList initialFen={round.game.initialFen} moves={position.moves} />

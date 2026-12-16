@@ -13,6 +13,10 @@ test('reads a game page at the game id, as lila does', () => {
   assert.deepEqual(routeOf('/abcD1234/'), { page: 'game', id: 'abcD1234' });
 });
 
+test('reads the page for choosing a handle', () => {
+  assert.deepEqual(routeOf('/sign-up'), { page: 'signUp' });
+});
+
 test('finds nothing at any other address', () => {
   for (const path of ['/abc', '/abcd12345', '/abcd-234', '/abcd1234/pgn', '/api/games/abcd1234']) {
     assert.deepEqual(routeOf(path), { page: 'notFound' }, path);

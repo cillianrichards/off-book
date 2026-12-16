@@ -97,12 +97,19 @@ describe('the shell', () => {
   });
 
   test('renders each page under the same header', () => {
-    for (const route of [{ page: 'home' }, { page: 'game', id: 'abcd1234' }, { page: 'notFound' }] as const) {
+    for (const route of [
+      { page: 'home' },
+      { page: 'signUp' },
+      { page: 'game', id: 'abcd1234' },
+      { page: 'notFound' },
+    ] as const) {
       const html = render(route);
       assert.match(html, /<header class="shell-header"><a class="brand" href="\/">Off Book<\/a><\/header>/);
     }
-    // A game page waits for its WebSocket; the board itself is tested in game/components.test.ts.
-    assert.match(render({ page: 'game', id: 'abcd1234' }), /Connecting…/);
+    // A game or challenge address first asks the server which it is; the board itself is tested in
+    // game/components.test.ts.
+    assert.match(render({ page: 'game', id: 'abcd1234' }), /Loading…/);
+    assert.match(render({ page: 'signUp' }), /Loading…/);
     assert.match(render({ page: 'notFound' }), /<h1>Not found<\/h1>/);
   });
 });
