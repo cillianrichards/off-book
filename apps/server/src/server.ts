@@ -14,6 +14,7 @@ import type { Duplex } from 'node:stream';
 import { type RawData, type WebSocket, WebSocketServer } from 'ws';
 
 import { type ClientFiles, clientFiles } from './client-files.ts';
+import { json, type Routes } from './http.ts';
 import { GAME_ID, type GameService, gamePgn, type PlayerSocket } from './game/index.ts';
 import { errorFields, type Log } from './log.ts';
 
@@ -39,6 +40,8 @@ export interface ServerOptions {
   readonly heartbeatMs?: number;
   /** The client's built bundle, served at every address the API does not use; none in development. */
   readonly clientDir?: string;
+  /** Modules' own addresses, such as sign-in and challenges, tried before the game API's. */
+  readonly routes?: readonly Routes[];
 }
 
 export interface RunningServer {
@@ -59,7 +62,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const client = options.clientDir === undefined ? undefined : clientFiles(options.clientDir);
 
   const http = createServer((request, response) => {
-    handleHttp(request, response, games, client).catch((error: unknown) => {
+    handleHttp(request, response, games, client, options.routes ?? []).catch((error: unknown) => {
       log.error('http request failed', { url: request.url, ...errorFields(error) });
       if (!response.headersSent) json(response, 500, { error: 'Internal error' });
       else response.destroy();
@@ -141,7 +144,10 @@ async function handleHttp(
   response: ServerResponse,
   games: GameService,
   client: ClientFiles | undefined,
+  routes: readonly Routes[],
 ): Promise<void> {
+  const url = new URL(request.url ?? '/', 'http://off-book.invalid');
+  for (const route of routes) if (await route(request, response, url)) return;
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.setHeader('Allow', 'GET, HEAD');
     return json(response, 405, { error: 'Method not allowed' });
@@ -183,16 +189,6 @@ function textOf(data: RawData): string {
 
 function pathOf(request: IncomingMessage): string {
   return new URL(request.url ?? '/', 'http://localhost').pathname;
-}
-
-function json(response: ServerResponse, status: number, body: unknown): void {
-  const text = JSON.stringify(body);
-  response.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Content-Length': Buffer.byteLength(text),
-    'Cache-Control': 'no-store',
-  });
-  response.end(response.req.method === 'HEAD' ? undefined : text);
 }
 
 function refuse(socket: Duplex, status: number, text: string): void {

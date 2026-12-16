@@ -38,6 +38,8 @@ export interface CreateGame {
   readonly black: string;
   readonly initialFen: string;
   readonly clock: ClockSettings;
+  /** The id to use, as a game from a challenge takes the challenge's (P2-13); a fresh one otherwise. */
+  readonly id?: string;
 }
 
 export type CreatedGame =
@@ -151,10 +153,13 @@ export class GameService {
     if (!(await this.#whenLoaded())) throw new Error('The server stopped before loading its games');
     // A clash between random eight-character ids is all but impossible, but costs only a retry.
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const created = LiveGame.create({ ...input, id: newGameId(), now: this.#time.now() });
+      const created = LiveGame.create({ ...input, id: input.id ?? newGameId(), now: this.#time.now() });
       if (!created.ok) return created;
       const { game } = created;
-      if ((await this.#store.insert(game.toRecord())) === 'duplicateId') continue;
+      if ((await this.#store.insert(game.toRecord())) === 'duplicateId') {
+        if (input.id !== undefined) return { ok: false, error: 'A game with that id already exists.' };
+        continue;
+      }
       this.#add(game);
       this.#log.info('game created', { game: game.id });
       const { id, players, clock } = game;

@@ -7,24 +7,28 @@ import { after, before, describe, test } from 'node:test';
 
 import pg from 'pg';
 
+import { removeUsers, withPlayers } from '../testing/postgres-users.ts';
 import { sampleRecord, storeContract } from '../testing/store-contract.ts';
 import { PostgresGameStore } from './postgres-store.ts';
+import type { GameStore } from './store.ts';
 
 const url = process.env.OFF_BOOK_TEST_DATABASE_URL;
 const skip = url === undefined ? 'set OFF_BOOK_TEST_DATABASE_URL to run the PostgreSQL tests' : false;
 
 describe('PostgresGameStore', { skip }, () => {
   let pool: pg.Pool;
-  let store: PostgresGameStore;
+  let store: GameStore;
   const made = new Set<string>();
+  const players = new Set<string>();
 
   before(() => {
     pool = new pg.Pool({ connectionString: url });
-    store = new PostgresGameStore(pool);
+    store = withPlayers(new PostgresGameStore(pool), pool, players);
   });
 
   after(async () => {
     await pool.query('delete from game where id = any($1)', [[...made]]);
+    await removeUsers(pool, players);
     await pool.end();
   });
 

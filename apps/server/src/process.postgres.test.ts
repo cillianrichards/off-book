@@ -13,6 +13,7 @@ import pg from 'pg';
 
 import { type GameRecord, PostgresGameStore } from './game/index.ts';
 import { openClient, type TestClient } from './testing/client.ts';
+import { removeUsers, withPlayers } from './testing/postgres-users.ts';
 import { TEST_USER_HEADER } from './testing/test-auth.ts';
 
 const url = process.env.OFF_BOOK_TEST_DATABASE_URL;
@@ -72,12 +73,14 @@ const randomId = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHAB
 
 describe('the server process (P2-08)', { skip }, () => {
   const pool = new pg.Pool({ connectionString: url });
-  const store = new PostgresGameStore(pool);
+  const players = new Set<string>();
+  const store = withPlayers(new PostgresGameStore(pool), pool, players);
   const made: string[] = [];
 
   after(async () => {
     for (const child of running) child.kill('SIGKILL');
     await pool.query('delete from game where id = any($1)', [made]);
+    await removeUsers(pool, players);
     await pool.end();
   });
 

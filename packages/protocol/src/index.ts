@@ -1,5 +1,6 @@
-// The game WebSocket's messages and the views they carry, shared by server and client (P2-14 to P2-17), so
-// neither can drift from the other. Types only: the server's checks on what clients send stay in the server.
+// The game WebSocket's messages and the views they carry, and the challenge API's, shared by server and
+// client (P2-13 to P2-17), so neither can drift from the other. Types, and the time-control presets both
+// offer; the server's checks on what clients send stay in the server.
 
 import type { Colour, Termination } from '@off-book/rules';
 
@@ -98,3 +99,38 @@ export type ServerMessage =
   /** An intent refused; `ply` is the game's current ply, so the client can tell it is behind. */
   | { readonly t: 'rejected'; readonly reason: Rejection; readonly ply?: number }
   | { readonly t: 'pong' };
+
+/** The time controls a challenge may use: Lichess's quick-pairing presets (P2-13). Only 10+0 is rated. */
+export const TIME_CONTROL_PRESETS: readonly ClockSettings[] = [
+  { initialSeconds: 60, incrementSeconds: 0 },
+  { initialSeconds: 120, incrementSeconds: 1 },
+  { initialSeconds: 180, incrementSeconds: 0 },
+  { initialSeconds: 180, incrementSeconds: 2 },
+  { initialSeconds: 300, incrementSeconds: 0 },
+  { initialSeconds: 300, incrementSeconds: 3 },
+  { initialSeconds: 600, incrementSeconds: 0 },
+  { initialSeconds: 600, incrementSeconds: 5 },
+  { initialSeconds: 900, incrementSeconds: 10 },
+  { initialSeconds: 1800, incrementSeconds: 0 },
+  { initialSeconds: 1800, incrementSeconds: 20 },
+];
+
+export type ChallengeColour = Colour | 'random';
+
+/** A challenge as anyone with its link sees it (P2-13). */
+export interface ChallengeView {
+  readonly id: string;
+  readonly creator: { readonly id: string; readonly handle: string };
+  readonly initialFen: string;
+  readonly clock: ClockSettings;
+  /** The creator's colour. */
+  readonly colour: ChallengeColour;
+  readonly status: 'open' | 'accepted' | 'cancelled' | 'expired';
+  readonly expiresAt: number;
+}
+
+/** A player as others see them. */
+export interface PlayerView {
+  readonly id: string;
+  readonly handle: string;
+}

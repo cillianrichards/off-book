@@ -6,10 +6,25 @@
 //   DATABASE_URL   the PostgreSQL to save games in, at the latest migration (required)
 //   PORT           the port to listen on (default 8080)
 //   OFF_BOOK_CLIENT_DIR  the client's built bundle, served alongside the API (optional; deployments set it)
+//   OFF_BOOK_PUBLIC_URL  the site's own address, which Lichess sends players back to after signing in;
+//                        on Container Apps it is worked out from the platform's variables, and locally it
+//                        defaults to http://localhost:PORT (use the Vite address when developing the client)
+//   LICHESS_URL    Lichess, for signing in (default https://lichess.org)
+//   OFF_BOOK_DEV_SIGN_IN=1  the development sign-in for test users, honoured only on localhost (P2-20)
 
 import pg from 'pg';
 
+import {
+  accountRoutes,
+  devSignInAllowed,
+  HttpLichessApi,
+  newUserId,
+  PostgresAccountStore,
+  sessionAuthenticate,
+  SignIn,
+} from './accounts/index.ts';
 import { Bus } from './bus.ts';
+import { challengeRoutes, Challenges, PostgresChallengeStore } from './challenges/index.ts';
 import { type GameEvent, GameService, PostgresGameStore } from './game/index.ts';
 import { PostgresLiveGamesLock } from './live-games-lock.ts';
 import { errorFields, jsonLog as log } from './log.ts';
@@ -17,8 +32,19 @@ import { type Authenticate, startServer } from './server.ts';
 import { realTime } from './time.ts';
 
 export interface RunOptions {
-  readonly authenticate: Authenticate;
+  /** Who a request belongs to; by session cookie unless a test says otherwise. */
+  readonly authenticate?: Authenticate;
   readonly saveDelayMs?: number;
+}
+
+/** The site's own address: set outright, or the Container App's own, or this machine's. */
+export function publicUrlFromEnvironment(port: number, environment: NodeJS.ProcessEnv = process.env): string {
+  const set = environment.OFF_BOOK_PUBLIC_URL;
+  if (set !== undefined && set !== '') return new URL(set).origin;
+  const { CONTAINER_APP_NAME: app, CONTAINER_APP_ENV_DNS_SUFFIX: suffix } = environment;
+  if (app !== undefined && app !== '' && suffix !== undefined && suffix !== '')
+    return `https://${app}.${suffix}`;
+  return `http://localhost:${port}`;
 }
 
 function portFromEnvironment(): number {
@@ -46,12 +72,46 @@ export async function run(options: RunOptions): Promise<void> {
     ...(options.saveDelayMs === undefined ? {} : { saveDelayMs: options.saveDelayMs }),
     waitForResume: true,
   });
+  const publicUrl = publicUrlFromEnvironment(port);
+  const lichessUrl = process.env.LICHESS_URL ?? 'https://lichess.org';
+  const accounts = new PostgresAccountStore(pool);
+  const signIn = new SignIn({
+    store: accounts,
+    lichess: new HttpLichessApi(lichessUrl),
+    publicUrl,
+    time: realTime,
+    log,
+    newUserId,
+  });
+  const authenticate = options.authenticate ?? sessionAuthenticate(signIn);
+  const challenges = new Challenges({
+    store: new PostgresChallengeStore(pool),
+    games,
+    time: realTime,
+    log,
+    handleOf: async userId => (await accounts.userById(userId))?.handle,
+  });
+  const devSignIn = devSignInAllowed(process.env.OFF_BOOK_DEV_SIGN_IN, publicUrl);
+  if (devSignIn) log.warn('development sign-in is on: anyone here can sign in as any test user');
+
   const clientDir = process.env.OFF_BOOK_CLIENT_DIR;
   const server = await startServer({
     port,
     games,
-    authenticate: options.authenticate,
+    authenticate,
     log,
+    routes: [
+      accountRoutes({
+        signIn,
+        store: accounts,
+        publicUrl,
+        lichessUrl,
+        devSignIn,
+        newUserId,
+        now: () => realTime.now(),
+      }),
+      challengeRoutes(challenges, authenticate, publicUrl),
+    ],
     ...(clientDir === undefined || clientDir === '' ? {} : { clientDir }),
   });
   log.info('listening', { port: server.port });
