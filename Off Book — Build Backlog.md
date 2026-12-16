@@ -198,13 +198,14 @@ These run alongside Phases 2 to 5 and must be done before launch.
 - [ ] **X-02 Backups.** PostgreSQL point-in-time restore, proven by actually restoring.
 - [ ] **X-03 Load test.** Simulated players against one process, to find its ceiling in concurrent games.
 - [ ] **X-04 Rate limits.** API and WebSocket message limits per connection and per account.
-- [ ] **X-05 Privacy.** UK GDPR privacy notice, lawful basis for device signals, how long chat messages are kept (P5-14), data export and account deletion. Deletion anonymises the user but keeps games and rating events, because opponents' histories depend on them.
+- [ ] **X-05 Privacy.** UK GDPR privacy notice, lawful basis for device signals, how long chat messages are kept (P5-14), data export and account deletion. Deletion anonymises the user but keeps games and rating events, because opponents' histories depend on them. The notice was written 16 December 2026, at `/privacy`, linked from every page and every sign-in button; until export and deletion are built, players exercise their rights by email. A test fails if the server sets a cookie the notice does not name, or keeps logs longer than it says. Still to do: export, deletion, and the notice's sections for chat and device signals when those features arrive.
 - [ ] **X-06 Terms and cookies.** Terms of service and cookie consent.
 - [ ] **X-07 Licence compliance.** The deployed app links to the exact source commit it is running, as the AGPL requires for network users. It serves a third-party notices page generated from the shipped client bundle, not kept by hand; chess.js's BSD licence requires this. The analysis board links to the exact source of the Stockfish build it serves, with Stockfish's licence and acknowledgements. Done when all three can be followed from production. Due before anyone other than the developer uses a deployed build, which is assumed to be launch.
 - [ ] **X-08 Security.** Dependency scanning in CI, secrets out of the repository, session and CSRF protection.
 - [ ] **X-09 Accessibility.** Keyboard move entry, and screen-reader announcements of moves and clocks.
 - [ ] **X-10 Contributing guide.** Following Lichess, there is no contributor licence agreement: contributors keep their copyright and their work is licensed under AGPL-3.0-or-later when submitted. The guide says so, and covers what a good pull request looks like; setting up and running the checks are in the README (P0-06).
 - [ ] **X-11 Production environment.** A second environment from P2-01's templates, sized for launch rather than least cost, with backups (X-02) and alerts (X-01). Created only once launch is close, to avoid paying for it sooner.
+- [ ] **X-12 Children's code.** Off Book has no minimum age (decided 16 December 2026), so the ICO's Age appropriate design code applies in full: a data protection impact assessment, high-privacy defaults, and a check of every feature that touches children, chat above all (P5-14), against its standards. Needed before launch.
 
 ## Decisions and spikes
 

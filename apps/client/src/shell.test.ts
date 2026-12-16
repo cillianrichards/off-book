@@ -100,6 +100,7 @@ describe('the shell', () => {
     for (const route of [
       { page: 'home' },
       { page: 'signUp' },
+      { page: 'privacy' },
       { page: 'game', id: 'abcd1234' },
       { page: 'notFound' },
     ] as const) {
@@ -111,5 +112,35 @@ describe('the shell', () => {
     assert.match(render({ page: 'game', id: 'abcd1234' }), /Loading…/);
     assert.match(render({ page: 'signUp' }), /Loading…/);
     assert.match(render({ page: 'notFound' }), /<h1>Not found<\/h1>/);
+  });
+
+  test('every page links to the privacy notice', () => {
+    for (const page of ['home', 'privacy', 'notFound'] as const) {
+      assert.match(
+        render({ page }),
+        /<footer class="shell-footer"><a href="\/privacy">Privacy<\/a><\/footer>/,
+      );
+    }
+  });
+
+  test('the privacy notice gives what UK GDPR requires, with the right to object set apart', () => {
+    const html = render({ page: 'privacy' });
+    for (const required of [
+      /The short version/,
+      /Cillian Richards/,
+      /cillianrichards@gmail\.com/,
+      /<em>contract<\/em>/,
+      /<em>legitimate interests<\/em>/,
+      /until your account is deleted/,
+      /Information Commissioner/,
+      /0303 123 1113/,
+      /Last updated 16 December 2026/,
+    ]) {
+      assert.match(html, required);
+    }
+    assert.match(
+      html,
+      /<section class="callout" aria-labelledby="object"><h2 id="object">Your right to object<\/h2>/,
+    );
   });
 });

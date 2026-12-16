@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { type Account, postJson, signInUrl } from './api.ts';
 import { handleProblem } from './labels.ts';
+import { PrivacyNote } from './PrivacyNote.tsx';
 
 export function SignUpPage({ account }: { readonly account: Account | undefined }) {
   const [handle, setHandle] = useState('');
@@ -65,6 +66,7 @@ export function SignUpPage({ account }: { readonly account: Account | undefined 
         />
       </label>
       <p className="muted small">2 to 20 letters, digits, _ or -, starting with a letter.</p>
+      <PrivacyNote />
       {problem !== undefined && <p className="problem">{problem}</p>}
       <button type="submit" className="button primary" disabled={busy || handle.length < 2}>
         Continue

@@ -27,6 +27,15 @@ import type { AccountStore } from './store.ts';
 export const SESSION_COOKIE = 'off_book_session';
 const STATE_COOKIE = 'off_book_oauth_state';
 const SIGN_UP_COOKIE = 'off_book_sign_up';
+/** How long the OAuth state cookie lives, in seconds. */
+const STATE_SECONDS = 600;
+
+/** Every cookie the server sets, and for how long, which the privacy notice must list (X-05). */
+export const COOKIES: readonly { readonly name: string; readonly seconds: number }[] = [
+  { name: SESSION_COOKIE, seconds: SESSION_MS / 1000 },
+  { name: STATE_COOKIE, seconds: STATE_SECONDS },
+  { name: SIGN_UP_COOKIE, seconds: SIGN_UP_MS / 1000 },
+];
 
 export interface AccountRoutesOptions {
   readonly signIn: SignIn;
@@ -56,7 +65,7 @@ export function accountRoutes(options: AccountRoutesOptions): Routes {
 
     if (path === '/auth/lichess' && method === 'GET') {
       const { location, state } = signIn.start(url.searchParams.get('returnTo') ?? '/', options.lichessUrl);
-      redirect(response, location, [setCookie(STATE_COOKIE, state, 600, secure)]);
+      redirect(response, location, [setCookie(STATE_COOKIE, state, STATE_SECONDS, secure)]);
       return true;
     }
 

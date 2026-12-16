@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { type Account, getJson, postJson, signInUrl } from './api.ts';
 import { HomePage } from './HomePage.tsx';
 import { IdPage } from './IdPage.tsx';
+import { PrivacyPage } from './PrivacyPage.tsx';
 import type { Route } from './route.ts';
 import { SignUpPage } from './SignUpPage.tsx';
 
@@ -27,6 +28,9 @@ export function App({ route }: { readonly route: Route }) {
       <main className="shell-main">
         <Page route={route} account={account} />
       </main>
+      <footer className="shell-footer">
+        <a href="/privacy">Privacy</a>
+      </footer>
     </div>
   );
 }
@@ -57,6 +61,7 @@ function AccountMenu({ account }: { readonly account: Account }) {
 function Page({ route, account }: { readonly route: Route; readonly account: Account | undefined }) {
   if (route.page === 'home') return <HomePage account={account} />;
   if (route.page === 'signUp') return <SignUpPage account={account} />;
+  if (route.page === 'privacy') return <PrivacyPage />;
   if (route.page === 'game') return <IdPage id={route.id} account={account} />;
   return (
     <section>

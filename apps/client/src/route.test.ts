@@ -13,8 +13,9 @@ test('reads a game page at the game id, as lila does', () => {
   assert.deepEqual(routeOf('/abcD1234/'), { page: 'game', id: 'abcD1234' });
 });
 
-test('reads the page for choosing a handle', () => {
+test('reads the pages for choosing a handle and the privacy notice', () => {
   assert.deepEqual(routeOf('/sign-up'), { page: 'signUp' });
+  assert.deepEqual(routeOf('/privacy'), { page: 'privacy' });
 });
 
 test('finds nothing at any other address', () => {

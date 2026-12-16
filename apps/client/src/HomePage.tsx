@@ -6,6 +6,7 @@ import { type ChallengeColour, type ClockSettings, TIME_CONTROL_PRESETS } from '
 
 import { type Account, postJson, signInUrl } from './api.ts';
 import { clockLabel, signInProblem } from './labels.ts';
+import { PrivacyNote } from './PrivacyNote.tsx';
 
 export function HomePage({ account }: { readonly account: Account | undefined }) {
   if (account === undefined) return <p className="muted">Loading…</p>;
@@ -19,6 +20,7 @@ export function HomePage({ account }: { readonly account: Account | undefined })
         <a className="button primary" href={signInUrl('/')}>
           Sign in with Lichess
         </a>
+        <PrivacyNote />
         {account.devSignIn && <DevSignIn />}
       </section>
     );

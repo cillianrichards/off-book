@@ -4,6 +4,7 @@
 export type Route =
   | { readonly page: 'home' }
   | { readonly page: 'signUp' }
+  | { readonly page: 'privacy' }
   | { readonly page: 'game'; readonly id: string }
   | { readonly page: 'notFound' };
 
@@ -13,6 +14,7 @@ export function routeOf(pathname: string): Route {
   const path = pathname.replace(/\/+$/, '');
   if (path === '') return { page: 'home' };
   if (path === '/sign-up') return { page: 'signUp' };
+  if (path === '/privacy') return { page: 'privacy' };
   const segment = path.slice(1);
   if (GAME_ID.test(segment)) return { page: 'game', id: segment };
   return { page: 'notFound' };

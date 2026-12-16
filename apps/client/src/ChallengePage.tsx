@@ -9,6 +9,7 @@ import type { Colour } from '@off-book/rules';
 import { type Account, getJson, postJson, signInUrl } from './api.ts';
 import { Board } from './game/Board.tsx';
 import { acceptorColour, clockLabel, colourLabel } from './labels.ts';
+import { PrivacyNote } from './PrivacyNote.tsx';
 
 const POLL_MS = 2000;
 
@@ -103,9 +104,12 @@ export function ChallengePage({
           </>
         )}
         {challenge.status === 'open' && !yours && account.user === null && (
-          <a className="button primary" href={signInUrl(`/${challenge.id}`)}>
-            Sign in with Lichess to play
-          </a>
+          <>
+            <a className="button primary" href={signInUrl(`/${challenge.id}`)}>
+              Sign in with Lichess to play
+            </a>
+            <PrivacyNote />
+          </>
         )}
         {challenge.status === 'open' && !yours && account.user !== null && (
           <button type="button" className="button primary" onClick={() => void accept()}>
