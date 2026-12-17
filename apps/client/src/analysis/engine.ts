@@ -203,6 +203,15 @@ export async function downloadNetwork(
   return all;
 }
 
+/** Whether the bytes are the named network: Stockfish names each network by its SHA-256. */
+export async function isNetwork(name: string, bytes: Uint8Array): Promise<boolean> {
+  const match = /^nn-([0-9a-f]{12})\.nnue$/.exec(name);
+  if (match === null) return false;
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>));
+  const hex = Array.from(digest.subarray(0, 6), byte => byte.toString(16).padStart(2, '0')).join('');
+  return hex === match[1];
+}
+
 /** Starts a build in this page: its script, its WebAssembly and its network, all from /engine/. */
 export async function startEngine(
   network: Network,
@@ -210,7 +219,9 @@ export async function startEngine(
 ): Promise<{ protocol: EngineProtocol; quit: () => void }> {
   const build = BUILDS[network];
   status({ state: 'loading' });
-  const scriptUrl = `${ENGINE_ROOT}/${build.script}`;
+  // A full address, not a path: Vite's development server rewrites a dynamic import of a path into a
+  // module request, which it refuses for files in public/, so the engine would load only in a build.
+  const scriptUrl = new URL(`${ENGINE_ROOT}/${build.script}`, location.href).href;
   const { default: makeModule } = (await import(/* @vite-ignore */ scriptUrl)) as {
     default: (options: object) => Promise<StockfishModule>;
   };
@@ -222,6 +233,11 @@ export async function startEngine(
   const bytes = await downloadNetwork(`${NETWORK_ROOT}/${build.network}`, (done, total) =>
     status({ state: 'loading', bytes: done, ...(total === undefined ? {} : { total }) }),
   );
+  // Checked before use: given anything else, such as a development server's fallback page, Stockfish
+  // evaluates nonsense without complaint.
+  if (!(await isNetwork(build.network, bytes))) {
+    throw new Error(`the network ${build.network} is missing or damaged; run \`pnpm engine\``);
+  }
   module.setNnueBuffer(bytes, 0);
   // Stockfish writes little to its error stream in analysis; anything with words in it is a failure.
   module.onError = message => {

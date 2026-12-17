@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { defaultThreads, EngineProtocol, sharedMemory, type Work } from './engine.ts';
+import { createHash } from 'node:crypto';
+
+import { defaultThreads, EngineProtocol, isNetwork, sharedMemory, type Work } from './engine.ts';
 import type { Eval } from './uci.ts';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -121,4 +123,12 @@ test('shared memory is granted, shrinking the maximum if the first ask is too mu
   const buffer: ArrayBufferLike = memory.buffer;
   assert.equal(Object.prototype.toString.call(buffer), '[object SharedArrayBuffer]');
   assert.equal(buffer.byteLength, 17 * 65536);
+});
+
+test('a network is used only if its SHA-256 begins with the hash in its name', async () => {
+  const bytes = new TextEncoder().encode('a network');
+  const name = `nn-${createHash('sha256').update(bytes).digest('hex').slice(0, 12)}.nnue`;
+  assert.equal(await isNetwork(name, bytes), true);
+  assert.equal(await isNetwork(name, new TextEncoder().encode('<!doctype html>')), false);
+  assert.equal(await isNetwork('index.html', bytes), false);
 });
