@@ -89,7 +89,7 @@ Plain chess is a milestone, not a product: only the developer plays it, and noth
 **PGN and analysis**
 
 - [ ] **P2-18 PGN export.** `SetUp` and `FEN` tags on every game. Done when exports open at the right position in Lichess's analysis board and two desktop tools. Built 24 November 2026 at `GET /api/games/:id/pgn`, with lila's tags (`Variant "From Position"` for a non-standard start, `Termination` as lila maps it) and a `%clk` comment on every move; players are named by their handles, and `Site` is the game's own page (both since 17 December 2026). python-chess reads a Black-to-move export to the same final position as the rules package; the Lichess and desktop checks are still to do by hand.
-- [ ] **P2-19 Analysis board.** Stockfish WebAssembly in the browser, starting from the game's FEN. The result screen (P2-17) links to it. It is Off Book's own page, laid out like lila's analysis board, so players never leave the app; the engine and its network are served from Off Book's own origin. As on Lichess, a game can be analysed only once it has finished.
+- [ ] **P2-19 Analysis board.** Stockfish WebAssembly in the browser, starting from the game's FEN. The result screen (P2-17) links to it. It is Off Book's own page, laid out like lila's analysis board, so players never leave the app; the engine and its network are served from Off Book's own origin. As on Lichess, a game can be analysed only once it has finished. It has an eval bar and the engine's best lines, with a setting for how many; moves of the player's own as side lines, with a way back to the game; and a graph of the eval over the game, from analysing every move in the browser, with mistakes marked. No opening explorer or tablebase, since both query Lichess. Built after P2-27, whose stepping and keys it reuses.
 
 **Development data**
 
@@ -114,7 +114,7 @@ Exit test: pool v1 is published, with every band intended for launch clearing D-
 - [ ] **P3-10 Abort limit.** At three consecutive aborts the abort control is disabled, but an unused redraw still works. Any finished game resets both players' counters.
 - [ ] **P3-11 Position draw.** Sample from the band in the current pool version, excluding positions either player has had within the exclusion window. In Balanced, colour is a fair coin independent of the position (D-13).
 - [ ] **P3-12 Band challenges.** Challenge links (P2-13) carry band and side and open a pairing, so pool games are playable before the lobby exists (D-04). From here on a link's position is drawn from the pool like any other game's, and a custom FEN is no longer offered; a 10+0 link is rated, other presets are not, since only 10+0 has a rating at launch (decided 16 December 2026).
-- [ ] **P3-13 Pool fields on games.** `Game` records the position, pool version, each player's band and the pairing id.
+- [ ] **P3-13 Pool fields on games.** `Game` records the position, pool version, each player's band and the pairing id. The analysis board (P2-19) shows the pool's eval of the starting position, labelled as the one the rating used, beside its own engine's.
 
 **Client**
 
