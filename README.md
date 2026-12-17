@@ -84,6 +84,8 @@ pnpm typecheck
 pnpm test            # Node's built-in test runner
 ```
 
+The analysis board's engine is not in git. `pnpm engine` copies Lichess's Stockfish builds into `apps/client/public/engine/` and downloads the two networks they use (1 MB and 98.5 MB), checking each against the hash in its name; run it once after installing. Without it the rest of the app works, but the analysis board cannot start its engine. The image's build runs it too.
+
 Pipeline: Python 3.13 and uv.
 
 ```sh

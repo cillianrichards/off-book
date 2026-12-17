@@ -14,6 +14,7 @@ __pycache__/
 pipeline/engine/
 pipeline/data/
 pipeline/out/
+apps/client/public/engine/
 
 # Secrets and local environment
 .env

@@ -26,6 +26,17 @@ describe('the client bundle, served by the server', () => {
     await writeFile(path.join(bundle, 'index.html'), '<!doctype html><title>Off Book</title>');
     await writeFile(path.join(bundle, 'assets', 'index-abc123.js'), 'console.log(1);');
     await writeFile(path.join(bundle, 'manifest.webmanifest'), '{"name":"Off Book"}');
+    await mkdir(path.join(bundle, 'engine', 'stockfish-web-0.6.1'), { recursive: true });
+    await mkdir(path.join(bundle, 'engine', 'nnue'), { recursive: true });
+    await writeFile(
+      path.join(bundle, 'engine', 'stockfish-web-0.6.1', 'sf_19.wasm'),
+      new Uint8Array([0, 97, 115, 109]),
+    );
+    // Large enough to arrive in several chunks, as a network does.
+    await writeFile(
+      path.join(bundle, 'engine', 'nnue', 'nn-000000000000.nnue'),
+      new Uint8Array(3_000_000).fill(7),
+    );
     await writeFile(path.join(parent, 'secret.txt'), 'not for you');
     const games = new GameService({
       time: realTime,
@@ -73,6 +84,36 @@ describe('the client bundle, served by the server', () => {
     const manifest = await fetch(`${base}/manifest.webmanifest`);
     assert.equal(manifest.headers.get('content-type'), 'application/manifest+json; charset=utf-8');
     assert.equal(manifest.headers.get('cache-control'), 'no-cache');
+  });
+
+  test('sends every file cross-origin isolated, for the engine’s threads (P2-19)', async () => {
+    for (const address of [
+      '/',
+      '/abcd1234',
+      '/assets/index-abc123.js',
+      '/engine/stockfish-web-0.6.1/sf_19.wasm',
+    ]) {
+      const response = await fetch(`${base}${address}`);
+      assert.equal(response.headers.get('cross-origin-opener-policy'), 'same-origin', address);
+      assert.equal(response.headers.get('cross-origin-embedder-policy'), 'require-corp', address);
+      assert.equal(response.headers.get('cross-origin-resource-policy'), 'same-origin', address);
+      await response.arrayBuffer();
+    }
+  });
+
+  test('serves the engine as WebAssembly and its network whole, both cached for good', async () => {
+    const wasm = await fetch(`${base}/engine/stockfish-web-0.6.1/sf_19.wasm`);
+    assert.equal(wasm.headers.get('content-type'), 'application/wasm');
+    assert.equal(wasm.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+    assert.deepEqual(new Uint8Array(await wasm.arrayBuffer()), new Uint8Array([0, 97, 115, 109]));
+    const network = await fetch(`${base}/engine/nnue/nn-000000000000.nnue`);
+    assert.equal(network.headers.get('content-length'), '3000000');
+    assert.equal(network.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+    const bytes = new Uint8Array(await network.arrayBuffer());
+    assert.equal(bytes.length, 3_000_000);
+    assert.ok(bytes.every(byte => byte === 7));
+    const head = await fetch(`${base}/engine/nnue/nn-000000000000.nnue`, { method: 'HEAD' });
+    assert.equal(head.headers.get('content-length'), '3000000');
   });
 
   test('answers 404 for a missing file with an extension', async () => {

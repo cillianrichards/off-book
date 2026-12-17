@@ -23,6 +23,9 @@ COPY tsconfig.base.json ./
 COPY packages/rules packages/rules
 COPY packages/protocol packages/protocol
 COPY apps/client apps/client
+# The analysis board's engine and networks (P2-19): downloaded here, checked against their hashes, and never
+# committed. The full network is 98.5 MB, so the image is that much larger.
+RUN pnpm --filter @off-book/client engine
 RUN pnpm --filter @off-book/client build
 
 FROM ${NODE_IMAGE} AS runtime
