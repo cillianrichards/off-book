@@ -190,6 +190,9 @@ importers:
       '@lichess-org/chessground':
         specifier: 10.5.0
         version: 10.5.0
+      '@lichess-org/stockfish-web':
+        specifier: 0.6.1
+        version: 0.6.1
       '@off-book/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -296,6 +299,9 @@ packages:
   '@lichess-org/chessground@10.5.0':
     resolution: {integrity: sha512-LmTNnzCQ67RQsryzouWY0jYoN24LlpubtPyYko1gmdpTj5HSfz0VgUGB4Gpo6oifg0MyeT9YeV2TdZEbOP6byA==}
     engines: {node: '>=24', pnpm: '>=12'}
+
+  '@lichess-org/stockfish-web@0.6.1':
+    resolution: {integrity: sha512-+aWXUNNRSzfPVvaQbH+Ff3o+0iWgaEhJDjMX1vPi8QXeI/12xc+ojpX7LsXbrcidNsIzTMeJ6tuxeYr2GhQdsA==}
 
   '@napi-rs/wasm-runtime@1.2.6':
     resolution: {integrity: sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw==}
@@ -1040,6 +1046,8 @@ snapshots:
     optional: true
 
   '@lichess-org/chessground@10.5.0': {}
+
+  '@lichess-org/stockfish-web@0.6.1': {}
 
   '@napi-rs/wasm-runtime@1.2.6(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)':
     dependencies:
