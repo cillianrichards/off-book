@@ -41,13 +41,16 @@ export interface Work {
   /** The searched position's own FEN, which decides whose point of view the scores are from. */
   readonly fen: string;
   readonly multipv: number;
-  /** How far to search: a node count, or until stopped. */
+  /** How far to search: a node count, a depth, or until stopped. */
   readonly nodes?: number;
+  readonly depth?: number;
   readonly threads: number;
   readonly hashMb: number;
   /** Clear the hash first, so the search does not depend on earlier ones (needed to repeat the pool's). */
   readonly newGame?: boolean;
   readonly onEval: (evaluation: Eval) => void;
+  /** Called once the search has ended, whether it finished or was stopped. */
+  readonly onDone?: (evaluation: Eval | undefined, stopped: boolean) => void;
 }
 
 export type EngineStatus =
@@ -92,6 +95,7 @@ export class EngineProtocol {
     const done = word === 'bestmove';
     if (changed && !this.stopping && search.current !== undefined) this.work.onEval(search.current);
     if (done) {
+      this.work.onDone?.(search.current, this.stopping);
       this.work = undefined;
       this.search = undefined;
       this.stopping = false;
@@ -126,7 +130,13 @@ export class EngineProtocol {
     this.send(
       ['position fen', work.initialFen, ...(work.moves.length > 0 ? ['moves', ...work.moves] : [])].join(' '),
     );
-    this.send(work.nodes === undefined ? 'go infinite' : `go nodes ${work.nodes}`);
+    this.send(
+      work.nodes !== undefined
+        ? `go nodes ${work.nodes}`
+        : work.depth !== undefined
+          ? `go depth ${work.depth}`
+          : 'go infinite',
+    );
   }
 
   private setOption(name: string, value: number): void {

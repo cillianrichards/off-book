@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { type Account, getJson, postJson, signInUrl } from './api.ts';
 import { HomePage } from './HomePage.tsx';
+import { AnalysisPage } from './analysis/AnalysisPage.tsx';
 import { IdPage } from './IdPage.tsx';
 import { PrivacyPage } from './PrivacyPage.tsx';
 import type { Route } from './route.ts';
@@ -63,6 +64,7 @@ function Page({ route, account }: { readonly route: Route; readonly account: Acc
   if (route.page === 'signUp') return <SignUpPage account={account} />;
   if (route.page === 'privacy') return <PrivacyPage />;
   if (route.page === 'game') return <IdPage id={route.id} account={account} />;
+  if (route.page === 'analysis') return <AnalysisPage id={route.id} account={account} />;
   return (
     <section>
       <h1>Not found</h1>

@@ -1,6 +1,5 @@
 // The result of a finished game (P2-17): the score, why it ended and who won, in lila's words; the PGN to
-// download or copy; and a way on to the next game. The link to analysis joins it with the analysis board
-// (P2-19).
+// download or copy; the analysis board (P2-19), as lila links to it; and a way on to the next game.
 
 import { useState } from 'react';
 
@@ -33,6 +32,9 @@ export function Result({ gameId, result }: { readonly gameId: string; readonly r
       <div className="button-row">
         {result.forYou !== 'aborted' && (
           <>
+            <a className="button" href={`/${gameId}/analysis`}>
+              Analysis board
+            </a>
             <a className="button" href={pgn} download>
               Download PGN
             </a>

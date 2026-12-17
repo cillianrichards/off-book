@@ -142,7 +142,7 @@ describe('the game page’s parts', () => {
     assert.match(render('black', undefined), /class="clock low"[^>]*>00:42<\/time>/, 'stopped, still low');
   });
 
-  test('a finished game shows its score, why it ended, who won, and its PGN', () => {
+  test('a finished game shows its score, why it ended, who won, its analysis and its PGN', () => {
     const html = renderToStaticMarkup(
       createElement(Result, {
         gameId: 'abcd1234',
@@ -152,6 +152,7 @@ describe('the game page’s parts', () => {
     assert.match(html, /<p class="result-score">0-1<\/p>/);
     assert.match(html, /<p class="result-reason">Time out • Black is victorious<\/p>/);
     assert.match(html, /<p class="result-you won">You won<\/p>/);
+    assert.match(html, /<a class="button" href="\/abcd1234\/analysis">Analysis board<\/a>/);
     assert.match(html, /<a class="button" href="\/api\/games\/abcd1234\/pgn" download="">Download PGN<\/a>/);
     assert.match(html, />Copy PGN</);
     assert.match(html, /<a class="button primary" href="\/">New game<\/a>/);
@@ -164,7 +165,7 @@ describe('the game page’s parts', () => {
         result: { score: '', reason: 'Game aborted', outcome: '', forYou: 'aborted' },
       }),
     );
-    assert.doesNotMatch(html, /result-score|PGN/);
+    assert.doesNotMatch(html, /result-score|PGN|analysis/);
     assert.match(html, /<p class="result-reason">Game aborted<\/p>/);
   });
 

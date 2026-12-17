@@ -50,7 +50,8 @@ test('new work stops the search, and starts once Stockfish has given its best mo
   protocol.received('readyok');
   const first: Eval[] = [];
   const second: Eval[] = [];
-  protocol.compute(work({}, first));
+  const ended: boolean[] = [];
+  protocol.compute(work({ onDone: (_, stopped) => ended.push(stopped) }, first));
   protocol.received('info depth 1 score cp 20 nodes 30 pv e2e4');
   assert.equal(first.length, 1);
   sent.length = 0;
@@ -65,6 +66,7 @@ test('new work stops the search, and starts once Stockfish has given its best mo
   protocol.received('info depth 2 score cp 25 nodes 60 pv e2e4 e7e5');
   assert.equal(first.length, 1);
   protocol.received('bestmove e2e4 ponder e7e5');
+  assert.deepEqual(ended, [true], 'the stopped search still says it has ended');
   assert.deepEqual(sent.slice(1), [
     'setoption name MultiPV value 3',
     `position fen ${START} moves e2e4`,
@@ -85,6 +87,14 @@ test('a fixed search clears the hash first when asked, so it can repeat the pool
   protocol.received('bestmove e2e4');
   assert.equal(evals.at(-1)?.bestmove, 'e2e4');
   assert.equal(protocol.isComputing(), false);
+});
+
+test('a search can be limited by depth', () => {
+  const { protocol, sent } = engine();
+  protocol.received('uciok');
+  protocol.received('readyok');
+  protocol.compute(work({ depth: 22 }));
+  assert.equal(sent.at(-1), 'go depth 22');
 });
 
 test('stopping with nothing to follow just stops', () => {

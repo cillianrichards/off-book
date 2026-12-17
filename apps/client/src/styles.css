@@ -581,3 +581,291 @@ h1 {
   transform: translateX(-50%);
   cursor: pointer;
 }
+
+/* The analysis board (P2-19), laid out as lila's: an eval bar beside the board, the engine's view above
+   the moves, the eval graph below them. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.analysis-board {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.analysis-board .board {
+  flex: 1;
+}
+
+.eval-bar {
+  position: relative;
+  width: 0.7rem;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #403d39;
+}
+
+.eval-bar-white {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  background: #e8e6e3;
+  transition: height 0.4s ease;
+}
+
+.eval-bar.white .eval-bar-white {
+  bottom: 0;
+}
+
+.eval-bar.black .eval-bar-white {
+  top: 0;
+}
+
+.eval-bar-middle {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: #d64f00;
+  opacity: 0.6;
+}
+
+.ceval {
+  padding: 0.5rem;
+  background: var(--surface);
+}
+
+.ceval-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.ceval-eval {
+  min-width: 3.5rem;
+  color: var(--text-strong);
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ceval-info {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ceval-lines {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ceval-line {
+  overflow: hidden;
+  padding: 0.15rem 0;
+  border-top: 1px solid var(--bg);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ceval-line-eval {
+  display: inline-block;
+  min-width: 3rem;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.ceval-move {
+  padding: 0 0.15rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.ceval-move:not(:disabled) {
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.ceval-move:disabled {
+  opacity: 1;
+}
+
+.ceval-number {
+  margin-right: 0.15rem;
+  color: var(--muted);
+}
+
+.ceval-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.tree {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  background: var(--surface);
+  line-height: 1.9;
+}
+
+.tree-move {
+  padding: 0 0.2rem;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tree-move.side {
+  color: var(--muted);
+}
+
+.tree-move.current {
+  background: var(--accent);
+  color: #fff;
+}
+
+.tree-number {
+  margin-right: 0.15rem;
+  color: var(--muted);
+}
+
+.tree-move.current .tree-number {
+  color: inherit;
+}
+
+.tree-side {
+  color: var(--muted);
+}
+
+.tree-glyph {
+  margin-left: 0.1rem;
+  font-weight: 600;
+}
+
+.tree-move.inaccuracy .tree-glyph,
+.graph-tally .inaccuracy {
+  color: #56b4e9;
+}
+
+.tree-move.mistake .tree-glyph,
+.graph-tally .mistake {
+  color: #e69f00;
+}
+
+.tree-move.blunder .tree-glyph,
+.graph-tally .blunder {
+  color: #df5353;
+}
+
+.tree-score {
+  margin-left: 0.4rem;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.graph {
+  margin-top: 0.75rem;
+}
+
+.graph-idle {
+  text-align: center;
+}
+
+.graph-idle p {
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
+}
+
+.graph-chart {
+  display: block;
+  width: 100%;
+  height: 7.5rem;
+  cursor: pointer;
+}
+
+.graph-black {
+  fill: #403d39;
+}
+
+.graph-area {
+  fill: #e8e6e3;
+  opacity: 0.85;
+}
+
+.graph-middle {
+  stroke: #d64f00;
+  stroke-width: 1;
+  opacity: 0.6;
+}
+
+.graph-line {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.graph-mark {
+  vector-effect: non-scaling-stroke;
+}
+
+.graph-mark.inaccuracy {
+  fill: #56b4e9;
+}
+
+.graph-mark.mistake {
+  fill: #e69f00;
+}
+
+.graph-mark.blunder {
+  fill: #df5353;
+}
+
+.graph-current {
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.graph-progress {
+  margin: 0.3rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.graph-tally {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+}
+
+.graph-tally dt {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.graph-tally dd {
+  margin: 0;
+}
+
+.analysis .game-side .button-row {
+  margin-top: 0.75rem;
+}
