@@ -90,7 +90,12 @@ export function GamePage({ id }: { readonly id: string }) {
       onStatus: setStatus,
       onMessage: message => {
         const current = latest.current;
-        if (message.t === 'state' || message.t === 'move' || message.t === 'end') {
+        if (
+          message.t === 'state' ||
+          message.t === 'move' ||
+          message.t === 'end' ||
+          message.t === 'moretime'
+        ) {
           setAnchor({ receivedAt: performance.now() });
         }
         if (current === undefined) {

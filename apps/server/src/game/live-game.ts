@@ -82,6 +82,10 @@ const MAX_INCREMENT_SECONDS = 180;
 
 const UCI = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/;
 
+// lila's "give more time" (P2-24): 15 seconds, to a clock with less than two hours on it.
+export const MORE_TIME_CS = 1500;
+const MORE_TIME_LIMIT_CS = 2 * 60 * 60 * 100;
+
 export type Created =
   | { readonly ok: true; readonly game: LiveGame }
   | { readonly ok: false; readonly error: string };
@@ -251,6 +255,18 @@ export class LiveGame {
    */
   abortAfterRestart(now: number): Ending {
     return this.#end({ status: 'aborted', termination: 'aborted' }, now);
+  }
+
+  /**
+   * Gives the opponent 15 seconds, as lila's "give more time" does (P2-24), unless they already have two
+   * hours or more, as scalachess's `moretimeable` refuses. Returns the side that got the time.
+   */
+  moreTime(giver: Colour, now: number): Colour | undefined {
+    if (this.#ending !== undefined) return undefined;
+    const receiver = other(giver);
+    if (remainingAt(this.#clock, receiver, now) >= MORE_TIME_LIMIT_CS) return undefined;
+    this.#clock = giveTime(this.#clock, receiver, MORE_TIME_CS);
+    return receiver;
   }
 
   /** Adds time to a side's clock, as a clean shutdown does (P2-08). */

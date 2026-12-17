@@ -39,3 +39,8 @@ export function drawState(round: Round): 'none' | 'offer' | 'offering' | 'answer
   const last = round.game.lastDrawOffer?.[round.you];
   return last !== undefined && last >= round.game.ply - 20 ? 'recent' : 'offer';
 }
+
+/** Give the opponent 15 seconds, as lila's button does, while the game is being played (P2-24). */
+export function canGiveTime(round: Round): boolean {
+  return round.game.status === 'started';
+}

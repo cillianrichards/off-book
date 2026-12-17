@@ -6,7 +6,7 @@ import { useState } from 'react';
 
 import type { ClientMessage } from '@off-book/protocol';
 
-import { canAbort, canClaimThreefold, canResign, drawState } from './controls.ts';
+import { canAbort, canClaimThreefold, canGiveTime, canResign, drawState } from './controls.ts';
 import type { Round } from './round.ts';
 
 export function GameControls({
@@ -77,6 +77,15 @@ export function GameControls({
             title={draw === 'recent' ? 'You offered a draw in the last 20 moves' : undefined}
             onClick={() => send({ t: 'draw', yes: true })}>
             {draw === 'offering' ? 'Draw offered' : 'Offer draw'}
+          </button>
+        )}
+        {canGiveTime(round) && (
+          <button
+            type="button"
+            className="button"
+            title="Give your opponent 15 seconds"
+            onClick={() => send({ t: 'moretime' })}>
+            +15 seconds
           </button>
         )}
       </div>

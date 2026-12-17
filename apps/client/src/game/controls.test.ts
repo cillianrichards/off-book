@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { STANDARD_FEN } from '@off-book/rules';
 import type { GameView } from '@off-book/protocol';
 
-import { canAbort, canClaimThreefold, canResign, drawState, movesBy } from './controls.ts';
+import { canAbort, canClaimThreefold, canGiveTime, canResign, drawState, movesBy } from './controls.ts';
 import { applyMessage, roundFromState } from './round.ts';
 
 const BLACK_FIRST = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
@@ -93,4 +93,18 @@ test('a threefold repetition may be claimed until the next move leaves it', () =
     clock: { white: 60_000, black: 60_000, running: true },
   }).round;
   assert.equal(canClaimThreefold(left), false);
+});
+
+test('15 seconds may be given while the game is played, and the clocks take the new times', () => {
+  const playing = round(0);
+  assert.ok(canGiveTime(playing));
+  assert.equal(canGiveTime(round(2, 'white', STANDARD_FEN, 'finished')), false);
+  const given = applyMessage(playing, {
+    t: 'moretime',
+    colour: 'black',
+    seconds: 15,
+    clock: { white: 60_000, black: 61_500, running: false },
+  }).round;
+  assert.equal(given.game.clock.black, 61_500);
+  assert.equal(given.game.clock.initialSeconds, 600);
 });

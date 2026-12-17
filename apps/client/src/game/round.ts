@@ -80,6 +80,10 @@ export function applyMessage(round: Round, message: ServerMessage): { round: Rou
       };
       return { round: { you: round.you, game, opponent: round.opponent }, effects: [] };
     }
+    case 'moretime': {
+      const game: GameView = { ...round.game, clock: { ...round.game.clock, ...message.clock } };
+      return { round: { ...round, game }, effects: [] };
+    }
     case 'offers': {
       // The offers standing now replace whatever stood before (P2-22).
       const { drawOffer: _drawOffer, lastDrawOffer: _lastDrawOffer, ...rest } = round.game;

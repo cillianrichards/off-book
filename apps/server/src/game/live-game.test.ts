@@ -308,6 +308,34 @@ describe('threefold repetition (P2-23)', () => {
   });
 });
 
+describe('more time (P2-24)', () => {
+  test('gives the opponent 15 seconds, at any point while the game is played', () => {
+    const game = newGame();
+    assert.equal(game.moreTime('white', NOW), 'black');
+    assert.equal(game.clockAt(NOW).black, 60_000 + 1500);
+    assert.equal(game.clockAt(NOW).white, 60_000);
+    play(game, ['e2e4', 'e7e5']);
+    assert.equal(game.moreTime('black', NOW), 'white');
+    assert.equal(game.clockAt(NOW).white, 60_000 + 1500);
+  });
+
+  test('is refused once the game is over, or to a clock with two hours on it', () => {
+    const over = newGame();
+    over.abort('white', NOW);
+    assert.equal(over.moreTime('white', NOW), undefined);
+    const long = LiveGame.create({
+      id: 'abcd1234',
+      white: 'alice',
+      black: 'bob',
+      initialFen: STANDARD_FEN,
+      clock: { initialSeconds: 180 * 60, incrementSeconds: 0 },
+      now: NOW,
+    });
+    assert.ok(long.ok);
+    assert.equal(long.game.moreTime('white', NOW), undefined, 'three hours already');
+  });
+});
+
 describe('abort', () => {
   test('either player may abort before anyone has moved', () => {
     assert.deepEqual(newGame().abort('white', NOW), { status: 'aborted', termination: 'aborted' });

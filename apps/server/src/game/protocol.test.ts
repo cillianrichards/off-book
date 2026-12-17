@@ -7,6 +7,8 @@ test('reads each kind of client message', () => {
   assert.deepEqual(parseClientMessage('{"t":"ping"}'), { t: 'ping' });
   assert.deepEqual(parseClientMessage('{"t":"abort"}'), { t: 'abort' });
   assert.deepEqual(parseClientMessage('{"t":"resign"}'), { t: 'resign' });
+  assert.deepEqual(parseClientMessage('{"t":"moretime"}'), { t: 'moretime' });
+  assert.deepEqual(parseClientMessage('{"t":"threefold"}'), { t: 'threefold' });
   assert.deepEqual(parseClientMessage('{"t":"draw","yes":true}'), { t: 'draw', yes: true });
   assert.deepEqual(parseClientMessage('{"t":"draw","yes":false}'), { t: 'draw', yes: false });
   assert.equal(parseClientMessage('{"t":"draw"}'), undefined);

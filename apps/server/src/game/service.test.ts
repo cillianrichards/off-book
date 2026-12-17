@@ -214,6 +214,32 @@ describe('draw offers', () => {
   });
 });
 
+describe('more time (P2-24)', () => {
+  test('both players hear of 15 seconds given, and the flag waits for them', async () => {
+    const { time, white, black, whiteSays, blackSays } = await table();
+    await whiteSays({ t: 'move', ply: 0, uci: 'e2e4' });
+    await blackSays({ t: 'move', ply: 1, uci: 'e7e5' });
+    white.take();
+    black.take();
+    await blackSays({ t: 'moretime' });
+    const given = {
+      t: 'moretime',
+      colour: 'white',
+      seconds: 15,
+      clock: { white: 61_500, black: 60_000, running: true },
+    };
+    assert.deepEqual(white.take(), [given]);
+    assert.deepEqual(black.take(), [given]);
+    // White's ten minutes and the 15 seconds given: no flag at ten minutes and a second.
+    time.advance(601_000);
+    await blackSays({ t: 'ping' });
+    assert.deepEqual(white.of('end'), []);
+    time.advance(16_000);
+    await blackSays({ t: 'ping' });
+    assert.equal(white.of('end')[0]?.termination, 'flag');
+  });
+});
+
 describe('threefold repetition (P2-23)', () => {
   const shuffle = async (says: { whiteSays: Says; blackSays: Says }, from: number) => {
     const moves = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];

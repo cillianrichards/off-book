@@ -9,7 +9,7 @@ import { errorFields, type Log } from '../log.ts';
 import type { Time, Timer } from '../time.ts';
 import type { GameBus, GameEvent } from './events.ts';
 import { newGameId } from './ids.ts';
-import { type ClockSettings, type Ending, type GameView, LiveGame } from './live-game.ts';
+import { type ClockSettings, type Ending, type GameView, LiveGame, MORE_TIME_CS } from './live-game.ts';
 import {
   type ClientMessage,
   type OpponentStatus,
@@ -355,6 +355,22 @@ export class GameService {
           else this.#offersChanged(entry);
         } else if (game.drawNo(colour)) this.#offersChanged(entry);
         else socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
+        break;
+      }
+      case 'moretime': {
+        const receiver = game.moreTime(colour, now);
+        if (receiver === undefined) {
+          socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
+          break;
+        }
+        this.#broadcast(entry, {
+          t: 'moretime',
+          colour: receiver,
+          seconds: MORE_TIME_CS / 100,
+          clock: game.clockAt(now),
+        });
+        this.#saveSoon(entry);
+        this.#scheduleFlagCheck(entry);
         break;
       }
       case 'threefold': {

@@ -70,6 +70,8 @@ export type ClientMessage =
   | { readonly t: 'draw'; readonly yes: boolean }
   /** Claims a draw by threefold repetition (P2-23). */
   | { readonly t: 'threefold' }
+  /** Gives the opponent 15 seconds (P2-24). */
+  | { readonly t: 'moretime' }
   /** Asks for the whole game again, as a client does when the plies it was sent skip one (P2-09). */
   | { readonly t: 'resync' }
   /** Claims the game from an opponent who has left it (P2-10). */
@@ -125,6 +127,13 @@ export type ServerMessage =
       readonly t: 'offers';
       readonly draw?: Colour;
       readonly lastDrawOffer?: Partial<Record<Colour, number>>;
+    }
+  /** A player gave their opponent more time (P2-24): who got it, how much, and the clocks now. */
+  | {
+      readonly t: 'moretime';
+      readonly colour: Colour;
+      readonly seconds: number;
+      readonly clock: ClockReading;
     }
   /** A resent move that was already played: nothing changed. */
   | { readonly t: 'ack'; readonly ply: number }
