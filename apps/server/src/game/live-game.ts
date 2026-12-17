@@ -16,6 +16,7 @@ import {
   start,
   step,
   stop,
+  takeback,
 } from './clock.ts';
 import type { GameRecord } from './store.ts';
 
@@ -95,7 +96,7 @@ export class LiveGame {
   readonly players: Readonly<Record<Colour, string>>;
   readonly clock: ClockSettings;
   readonly createdAt: number;
-  readonly #chess: ChessGame;
+  #chess: ChessGame;
   // Whoever moves first from the starting FEN, which may be Black (P2-04).
   readonly #firstMover: Colour;
   #clock: ClockState;
@@ -108,6 +109,13 @@ export class LiveGame {
   // memory only: an offer does not outlive a restart.
   #drawOffer: Colour | undefined;
   readonly #drawOffers: Record<Colour, number[]> = { white: [], black: [] };
+  // A takeback proposed, by whom and at which ply (P2-25), and each side's declined proposals, for lila's
+  // growing wait before proposing again. In memory only, like draw offers.
+  #takebackOffer: { readonly by: Colour; readonly at: number } | undefined;
+  readonly #takebackDeclines: Record<Colour, { count: number; last: number }> = {
+    white: { count: 0, last: 0 },
+    black: { count: 0, last: 0 },
+  };
 
   private constructor(
     id: string,
@@ -390,6 +398,60 @@ export class LiveGame {
     return { kind: 'offered' };
   }
 
+  /** The player proposing a takeback, if one is (P2-25). */
+  get takebackOffer(): Colour | undefined {
+    return this.#ending === undefined ? this.#takebackOffer?.by : undefined;
+  }
+
+  /**
+   * A player's takeback button, as lila's Takebacker answers it (P2-25): it accepts the opponent's
+   * proposal, taking the moves back, or else proposes one. A proposal needs both sides to have moved,
+   * none standing from either side, and, after declines, lila's wait: ten seconds times the square of the
+   * number declined, up to ten. Whether the players' preferences allow takebacks is the caller's check.
+   */
+  takebackYes(
+    colour: Colour,
+    now: number,
+  ): { kind: 'taken'; plies: number } | { kind: 'proposed' } | undefined {
+    if (this.#ending !== undefined) return undefined;
+    const offer = this.#takebackOffer;
+    if (offer !== undefined && offer.by === other(colour)) {
+      const plies = acceptedPlies(this.ply, offer.at, this.#moverOf(offer.at) === colour);
+      this.#takeBack(plies, now);
+      return { kind: 'taken', plies };
+    }
+    if (offer !== undefined || this.ply < 2) return undefined;
+    const declined = this.#takebackDeclines[colour];
+    const waitMs = Math.min(declined.count, 10) ** 2 * 10_000;
+    if (declined.count > 0 && now - declined.last < waitMs) return undefined;
+    this.#takebackOffer = { by: colour, at: this.ply };
+    return { kind: 'proposed' };
+  }
+
+  /** Withdraws the player's own proposal, or declines the opponent's; false if there is none. */
+  takebackNo(colour: Colour, now: number): boolean {
+    const offer = this.#takebackOffer;
+    if (this.#ending !== undefined || offer === undefined) return false;
+    this.#takebackOffer = undefined;
+    const declines = this.#takebackDeclines[offer.by];
+    declines.count += 1;
+    declines.last = now;
+    return true;
+  }
+
+  // Takes moves back by replaying the game without them. Nobody gets time back, and offers lapse.
+  #takeBack(plies: number, now: number): void {
+    const kept = this.#chess.moves.slice(0, this.ply - plies);
+    const taken = this.#chess.moves.length - kept.length;
+    const replayed = ChessGame.replay(this.#chess.startFen, kept);
+    for (let ply = this.ply - 1; ply >= kept.length; ply--) this.#clockHistory[this.#moverOf(ply)].pop();
+    this.#chess = replayed;
+    this.#clock = takeback(this.#clock, now, replayed.turn, kept.length >= 2);
+    this.#drawOffer = undefined;
+    this.#takebackOffer = undefined;
+    if (taken === 0) throw new Error('A takeback must take a move back');
+  }
+
   /**
    * Whether the position on the board has occurred three times, so either player may claim a draw, as
    * lila lets either claim it (P2-23). Fivefold repetition ends the game by itself (P2-03).
@@ -491,6 +553,7 @@ export class LiveGame {
       ...(this.drawOffer === undefined ? {} : { drawOffer: this.drawOffer }),
       ...(this.lastDrawOffer === undefined ? {} : { lastDrawOffer: this.lastDrawOffer }),
       ...(this.threefold ? { threefold: true } : {}),
+      ...(this.takebackOffer === undefined ? {} : { takebackOffer: this.takebackOffer }),
       clock: { ...this.clock, ...this.clockAt(now) },
     };
   }
@@ -505,6 +568,17 @@ export class LiveGame {
     this.#finishedAt = now;
     return ending;
   }
+}
+
+/**
+ * How many plies an accepted takeback takes back, as lila's `Takebacker.acceptedPlies`: the proposer's
+ * last move, and the accepter's reply too if they had made one when it was proposed, and any played since;
+ * at least one, and never more than were played.
+ */
+export function acceptedPlies(currentPly: number, proposedAt: number, accepterWasToMove: boolean): number {
+  // Proposed on the accepter's turn: only the proposer's last move goes. Otherwise the reply goes too.
+  const proposed = accepterWasToMove ? 1 : 2;
+  return Math.max(1, Math.min(currentPly, currentPly - proposedAt + proposed));
 }
 
 function other(colour: Colour): Colour {

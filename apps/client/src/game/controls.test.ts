@@ -4,7 +4,15 @@ import { test } from 'node:test';
 import { STANDARD_FEN } from '@off-book/rules';
 import type { GameView } from '@off-book/protocol';
 
-import { canAbort, canClaimThreefold, canGiveTime, canResign, drawState, movesBy } from './controls.ts';
+import {
+  canAbort,
+  canClaimThreefold,
+  canGiveTime,
+  canResign,
+  drawState,
+  movesBy,
+  takebackState,
+} from './controls.ts';
 import { applyMessage, roundFromState } from './round.ts';
 
 const BLACK_FIRST = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
@@ -107,4 +115,16 @@ test('15 seconds may be given while the game is played, and the clocks take the 
   }).round;
   assert.equal(given.game.clock.black, 61_500);
   assert.equal(given.game.clock.initialSeconds, 600);
+});
+
+test('the takeback button proposes, can be withdrawn, and answers the opponent’s proposal', () => {
+  assert.equal(takebackState(round(1)), 'none', 'both sides must have moved');
+  const playing = round(2, 'white');
+  assert.equal(takebackState(playing), 'propose');
+  const proposing = applyMessage(playing, { t: 'offers', takeback: 'white' }).round;
+  assert.equal(takebackState(proposing), 'proposing');
+  assert.equal(takebackState({ ...proposing, you: 'black' }), 'answer');
+  assert.equal(takebackState(applyMessage(proposing, { t: 'offers' }).round), 'propose');
+  // A player's preferences can rule them out of the game.
+  assert.equal(takebackState({ ...playing, game: { ...playing.game, takebacks: false } }), 'none');
 });

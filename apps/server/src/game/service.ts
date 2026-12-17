@@ -79,6 +79,8 @@ interface Entry {
   readonly unpublished: GameEvent[];
   /** A decision waiting on something outside the game, such as the players' preferences (P2-23). */
   deciding: Promise<void>;
+  /** Whether both players' preferences allow takebacks, as last read (P2-25). */
+  takebacks: boolean;
 }
 
 // D-01: a move is saved within 30 seconds, the delay lila's GameProxy uses.
@@ -198,6 +200,8 @@ export class GameService {
     if (entry === undefined) return { ok: false, error: 'notFound' };
     const colour = entry.game.colourOf(userId);
     if (colour === undefined) return { ok: false, error: 'notAPlayer' };
+    // Read afresh at every join, so a player sees whether takebacks are allowed as preferences stand now.
+    entry.takebacks = await this.#takebacksAllowed(entry);
     return { ok: true, attach: socket => this.#attach(entry, colour, socket) };
   }
 
@@ -253,6 +257,7 @@ export class GameService {
       offlineSince: { white: now, black: now },
       saving: Promise.resolve(),
       deciding: Promise.resolve(),
+      takebacks: true,
       unpublished: [],
     };
     this.#games.set(game.id, entry);
@@ -357,6 +362,30 @@ export class GameService {
         else socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
         break;
       }
+      case 'takeback': {
+        if (!message.yes) {
+          if (game.takebackNo(colour, now)) this.#offersChanged(entry);
+          else socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
+          break;
+        }
+        // As lila's Takebacker: both players' preferences are read at the moment, and must both allow it.
+        const ply = game.ply;
+        entry.deciding = entry.deciding.then(async () => {
+          entry.takebacks = await this.#takebacksAllowed(entry);
+          const answer =
+            entry.takebacks && game.ply === ply ? game.takebackYes(colour, this.#time.now()) : undefined;
+          if (answer === undefined) socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
+          else if (answer.kind === 'proposed') this.#offersChanged(entry);
+          else {
+            // Taken back: the game is saved, then both players are sent it whole, as lila reloads them.
+            await this.#save(entry);
+            for (const side of ['white', 'black'] as const)
+              this.#sendTo(entry, side, this.#state(entry, side));
+            this.#scheduleFlagCheck(entry);
+          }
+        });
+        break;
+      }
       case 'moretime': {
         const receiver = game.moreTime(colour, now);
         if (receiver === undefined) {
@@ -413,12 +442,26 @@ export class GameService {
   // Both players hear of an offer made, answered or lapsed. Offers are not saved: they live with the game in
   // memory, and a restart forgets them.
   #offersChanged(entry: Entry): void {
-    const { drawOffer: draw, lastDrawOffer } = entry.game;
+    const { drawOffer: draw, lastDrawOffer, takebackOffer: takeback } = entry.game;
     this.#broadcast(entry, {
       t: 'offers',
       ...(draw === undefined ? {} : { draw }),
       ...(lastDrawOffer === undefined ? {} : { lastDrawOffer }),
+      ...(takeback === undefined ? {} : { takeback }),
     });
+  }
+
+  // Whether both players' preferences allow takebacks in this game, as lila's `isAllowedByPrefs`. Every game
+  // is casual until rated games exist (Phase 3), so "in casual games only" allows them.
+  async #takebacksAllowed(entry: Entry): Promise<boolean> {
+    const preferencesOf = this.#preferencesOf;
+    if (preferencesOf === undefined) return true;
+    const rated = false;
+    const both = await Promise.all([
+      preferencesOf(entry.game.players.white),
+      preferencesOf(entry.game.players.black),
+    ]);
+    return both.every(({ takeback }) => takeback === 'always' || (takeback === 'casual' && !rated));
   }
 
   // Flags are found by the server, not left to the clients (P2-07): a timer fires when the side to move
@@ -514,7 +557,8 @@ export class GameService {
   }
 
   #state(entry: Entry, colour: Colour): ServerMessage {
-    const game = entry.game.view(this.#time.now());
+    const view = entry.game.view(this.#time.now());
+    const game: GameView = entry.takebacks ? view : { ...view, takebacks: false };
     return { t: 'state', you: colour, game, opponent: this.#statusOf(entry, other(colour)) };
   }
 

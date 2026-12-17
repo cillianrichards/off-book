@@ -44,3 +44,14 @@ export function drawState(round: Round): 'none' | 'offer' | 'offering' | 'answer
 export function canGiveTime(round: Round): boolean {
   return round.game.status === 'started';
 }
+
+/**
+ * The takeback button (P2-25), as lila's: once both sides have moved, unless a player's preferences rule
+ * takebacks out of the game. While the opponent proposes one, the player answers instead.
+ */
+export function takebackState(round: Round): 'none' | 'propose' | 'proposing' | 'answer' {
+  if (!canResign(round) || round.game.takebacks === false) return 'none';
+  const offer = round.game.takebackOffer;
+  if (offer === undefined) return 'propose';
+  return offer === round.you ? 'proposing' : 'answer';
+}

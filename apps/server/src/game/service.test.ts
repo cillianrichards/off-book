@@ -240,6 +240,57 @@ describe('more time (P2-24)', () => {
   });
 });
 
+describe('takebacks (P2-25)', () => {
+  test('a proposal is told to both, and an accepted one sends both players the game again', async () => {
+    const { white, black, whiteSays, blackSays } = await table();
+    await whiteSays({ t: 'move', ply: 0, uci: 'e2e4' });
+    await blackSays({ t: 'move', ply: 1, uci: 'e7e5' });
+    await whiteSays({ t: 'move', ply: 2, uci: 'g1f3' });
+    white.take();
+    black.take();
+    await whiteSays({ t: 'takeback', yes: true });
+    assert.deepEqual(black.take(), [{ t: 'offers', takeback: 'white' }]);
+    white.take();
+    await blackSays({ t: 'takeback', yes: true });
+    const [state] = white.of('state');
+    assert.deepEqual(state?.t === 'state' ? state.game.moves : [], ['e4', 'e5']);
+    assert.equal(state?.t === 'state' ? state.you : '', 'white');
+    assert.equal(black.of('state')[0]?.you, 'black');
+    // White plays on from the position taken back to.
+    await whiteSays({ t: 'move', ply: 2, uci: 'b1c3' });
+    assert.equal(black.of('move').at(-1)?.san, 'Nc3');
+  });
+
+  test('a player whose preferences refuse takebacks rules them out of the game, as lila', async () => {
+    const preferencesOf = async (user: string): Promise<Preferences> => ({
+      autoThreefold: 'always',
+      takeback: user === 'bob' ? 'never' : 'always',
+    });
+    const store = new MemoryGameStore();
+    const t = await table(STANDARD_FEN, store, preferencesOf);
+    const fresh = await t.returns('white');
+    const [state] = fresh.of('state');
+    assert.equal(state?.t === 'state' ? state.game.takebacks : undefined, false);
+    await t.whiteSays({ t: 'move', ply: 0, uci: 'e2e4' });
+    await t.blackSays({ t: 'move', ply: 1, uci: 'e7e5' });
+    t.white.take();
+    await t.whiteSays({ t: 'takeback', yes: true });
+    assert.deepEqual(t.white.take(), [{ t: 'rejected', reason: 'notAllowed', ply: 2 }]);
+  });
+
+  test('a proposal declined is withdrawn for both', async () => {
+    const { white, black, whiteSays, blackSays } = await table();
+    await whiteSays({ t: 'move', ply: 0, uci: 'e2e4' });
+    await blackSays({ t: 'move', ply: 1, uci: 'e7e5' });
+    await blackSays({ t: 'takeback', yes: true });
+    white.take();
+    black.take();
+    await whiteSays({ t: 'takeback', yes: false });
+    assert.deepEqual(white.take(), [{ t: 'offers' }]);
+    assert.deepEqual(black.take(), [{ t: 'offers' }]);
+  });
+});
+
 describe('threefold repetition (P2-23)', () => {
   const shuffle = async (says: { whiteSays: Says; blackSays: Says }, from: number) => {
     const moves = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];

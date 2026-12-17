@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 
 import { STANDARD_FEN } from '@off-book/rules';
 
-import { LiveGame, type MoveOutcome } from './live-game.ts';
+import { acceptedPlies, LiveGame, type MoveOutcome } from './live-game.ts';
 
 const NOW = Date.UTC(2026, 10, 8, 12);
 const TEN_PLUS_ZERO = { initialSeconds: 600, incrementSeconds: 0 };
@@ -333,6 +333,80 @@ describe('more time (P2-24)', () => {
     });
     assert.ok(long.ok);
     assert.equal(long.game.moreTime('white', NOW), undefined, 'three hours already');
+  });
+});
+
+describe('takebacks (P2-25)', () => {
+  test('lila’s rule for how many plies go: the proposer’s move, and the reply if it was made', () => {
+    assert.equal(acceptedPlies(3, 3, true), 1, 'proposed on the accepter’s turn');
+    assert.equal(acceptedPlies(4, 4, false), 2, 'proposed on the proposer’s own turn, after the reply');
+    assert.equal(acceptedPlies(5, 3, true), 3, 'with two more plies played since');
+    assert.equal(acceptedPlies(2, 2, false), 2);
+    assert.equal(acceptedPlies(1, 3, false), 1, 'never more than were played');
+  });
+
+  test('needs both sides to have moved, and no proposal standing', () => {
+    const game = newGame();
+    play(game, ['e2e4']);
+    assert.equal(game.takebackYes('white', NOW), undefined);
+    play(game, ['e7e5']);
+    assert.deepEqual(game.takebackYes('black', NOW), { kind: 'proposed' });
+    assert.equal(game.takebackOffer, 'black');
+    assert.equal(game.view(NOW).takebackOffer, 'black');
+    assert.equal(game.takebackYes('black', NOW), undefined, 'already proposed');
+  });
+
+  test('accepting takes back the proposer’s move and leaves the clock running for them', () => {
+    const game = newGame();
+    play(game, ['e2e4', 'e7e5', 'g1f3']);
+    // White proposes on Black's turn: only Nf3 goes.
+    game.takebackYes('white', NOW);
+    assert.deepEqual(game.takebackYes('black', NOW + 2000), { kind: 'taken', plies: 1 });
+    assert.equal(game.ply, 2);
+    assert.equal(game.turn, 'white');
+    assert.deepEqual(game.view(NOW).moves, ['e4', 'e5']);
+    assert.deepEqual(game.clockHistory, { white: [60_000], black: [60_000] });
+    assert.equal(game.takebackOffer, undefined);
+    // Black's two seconds of thinking stay used; White's clock now runs.
+    assert.equal(game.clockAt(NOW + 2000).black, 60_000 - 200);
+    assert.equal(game.clockAt(NOW + 3000).white, 60_000 - 100);
+  });
+
+  test('a proposal made after the reply takes back both moves, and a game back before both have moved stops its clock', () => {
+    const game = newGame();
+    play(game, ['e2e4', 'e7e5']);
+    game.takebackYes('white', NOW);
+    assert.deepEqual(game.takebackYes('black', NOW), { kind: 'taken', plies: 2 });
+    assert.equal(game.ply, 0);
+    assert.equal(game.clockAt(NOW).running, false);
+    assert.ok(game.abortable);
+    // Play resumes as from the start.
+    play(game, ['d2d4', 'd7d5']);
+    assert.equal(game.clockAt(NOW).running, true);
+  });
+
+  test('a proposal may be withdrawn or declined, and each decline makes the proposer wait longer, as in lila', () => {
+    const game = newGame();
+    play(game, ['e2e4', 'e7e5']);
+    game.takebackYes('white', NOW);
+    assert.ok(game.takebackNo('black', NOW));
+    assert.equal(game.takebackOffer, undefined);
+    assert.equal(game.takebackNo('black', NOW), false, 'nothing left to decline');
+    assert.equal(game.takebackYes('white', NOW + 9_000), undefined, 'ten seconds after one decline');
+    assert.deepEqual(game.takebackYes('white', NOW + 10_000), { kind: 'proposed' });
+    assert.ok(game.takebackNo('white', NOW + 10_000), 'withdrawn by the proposer, which counts too');
+    assert.equal(game.takebackYes('white', NOW + 49_000), undefined, 'forty seconds after a second');
+    assert.deepEqual(game.takebackYes('white', NOW + 50_000), { kind: 'proposed' });
+    assert.deepEqual(game.takebackYes('black', NOW + 50_000), { kind: 'taken', plies: 2 });
+  });
+
+  test('a draw offer lapses with a takeback', () => {
+    const game = newGame();
+    play(game, ['e2e4', 'e7e5', 'g1f3']);
+    game.drawYes('black', NOW);
+    game.takebackYes('white', NOW);
+    game.takebackYes('black', NOW);
+    assert.equal(game.drawOffer, undefined);
   });
 });
 

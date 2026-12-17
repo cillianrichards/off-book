@@ -1,12 +1,12 @@
 // The game's actions beneath the moves (P2-21 to P2-25), laid out as lila's: abort before the player has
-// moved, then resign and offer a draw. Resigning asks to be confirmed first, as lila's default preference
+// moved, then resign, offer a draw, propose a takeback and give time. Resigning asks to be confirmed first, as lila's default preference
 // does; an opponent's draw offer is answered above the buttons.
 
 import { useState } from 'react';
 
 import type { ClientMessage } from '@off-book/protocol';
 
-import { canAbort, canClaimThreefold, canGiveTime, canResign, drawState } from './controls.ts';
+import { canAbort, canClaimThreefold, canGiveTime, canResign, drawState, takebackState } from './controls.ts';
 import type { Round } from './round.ts';
 
 export function GameControls({
@@ -38,6 +38,7 @@ export function GameControls({
     );
   }
   const draw = drawState(round);
+  const takeback = takebackState(round);
   return (
     <>
       {canClaimThreefold(round) && (
@@ -45,6 +46,17 @@ export function GameControls({
           <span>Threefold repetition</span>
           <button type="button" className="button primary" onClick={() => send({ t: 'threefold' })}>
             Claim a draw
+          </button>
+        </div>
+      )}
+      {takeback === 'answer' && (
+        <div className="game-offer" role="group" aria-label="Takeback proposal">
+          <span>Your opponent proposes a takeback</span>
+          <button type="button" className="button primary" onClick={() => send({ t: 'takeback', yes: true })}>
+            Accept
+          </button>
+          <button type="button" className="button" onClick={() => send({ t: 'takeback', yes: false })}>
+            Decline
           </button>
         </div>
       )}
@@ -77,6 +89,16 @@ export function GameControls({
             title={draw === 'recent' ? 'You offered a draw in the last 20 moves' : undefined}
             onClick={() => send({ t: 'draw', yes: true })}>
             {draw === 'offering' ? 'Draw offered' : 'Offer draw'}
+          </button>
+        )}
+        {takeback === 'propose' && (
+          <button type="button" className="button" onClick={() => send({ t: 'takeback', yes: true })}>
+            Takeback
+          </button>
+        )}
+        {takeback === 'proposing' && (
+          <button type="button" className="button" onClick={() => send({ t: 'takeback', yes: false })}>
+            Cancel takeback
           </button>
         )}
         {canGiveTime(round) && (

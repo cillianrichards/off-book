@@ -144,6 +144,16 @@ export function stop(clock: ClockState, now: number): ClockState {
   return { ...clock, remaining: { ...clock.remaining, [clock.turn]: remaining }, runningSince: undefined };
 }
 
+/**
+ * The clock after a takeback (P2-25), as scalachess's `takeback`: nobody gets time back. The side whose
+ * clock was running is charged what it has used, then the clock runs for `turn`, the side to move once
+ * the moves are taken back; it stays stopped if the game is back before both sides have moved.
+ */
+export function takeback(clock: ClockState, now: number, turn: Colour, running: boolean): ClockState {
+  const stopped = stop(clock, now);
+  return { ...stopped, turn, runningSince: running ? now : undefined };
+}
+
 /** Adds time to a side's clock, as lila does on a clean shutdown (P2-08). */
 export const giveTime = (clock: ClockState, colour: Colour, cs: number): ClockState => ({
   ...clock,

@@ -86,11 +86,17 @@ export function applyMessage(round: Round, message: ServerMessage): { round: Rou
     }
     case 'offers': {
       // The offers standing now replace whatever stood before (P2-22).
-      const { drawOffer: _drawOffer, lastDrawOffer: _lastDrawOffer, ...rest } = round.game;
+      const {
+        drawOffer: _drawOffer,
+        lastDrawOffer: _lastDrawOffer,
+        takebackOffer: _takebackOffer,
+        ...rest
+      } = round.game;
       const game: GameView = {
         ...rest,
         ...(message.draw === undefined ? {} : { drawOffer: message.draw }),
         ...(message.lastDrawOffer === undefined ? {} : { lastDrawOffer: message.lastDrawOffer }),
+        ...(message.takeback === undefined ? {} : { takebackOffer: message.takeback }),
       };
       return { round: { ...round, game }, effects: [] };
     }
