@@ -152,6 +152,26 @@ export function positionOf(round: Round): Position {
   };
 }
 
+/**
+ * The position after `ply` moves, for looking back (P2-27). An earlier position is only for looking at, so
+ * it has no legal moves and is not being played; the latest one is the live position itself.
+ */
+export function positionAt(round: Round, ply: number): Position {
+  const live = positionOf(round);
+  if (ply >= live.moves.length) return live;
+  const game = ChessGame.replay(round.game.initialFen, live.moves.slice(0, Math.max(0, ply)));
+  const last = game.uciMoves.at(-1);
+  return {
+    fen: game.fen,
+    turn: game.turn,
+    moves: game.moves,
+    ...(last === undefined ? {} : { lastMove: [last.slice(0, 2) as Square, last.slice(2, 4) as Square] }),
+    check: game.isCheck,
+    dests: new Map(),
+    playing: false,
+  };
+}
+
 /** Move numbers for the move list, continuing from the starting FEN, as PGN numbers them (P2-18). */
 export function numberedMoves(
   initialFen: string,

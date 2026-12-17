@@ -1,7 +1,8 @@
 // A player's game (P2-15, P2-16): the board, the players and their clocks, the moves, connected to the
 // server over the game's WebSocket. Everything shown comes from the round, which is rebuilt from the
 // server's messages; the page only carries out the effects the round asks for. Once the game ends it shows
-// the result (P2-17).
+// the result (P2-17). The player can step back through the moves (P2-27); the board then shows an earlier
+// position while the round carries on underneath.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -11,6 +12,19 @@ import type { Colour, Promotion as Piece, Square } from '@off-book/rules';
 
 import { usePlayers } from '../players.ts';
 import { Board } from './Board.tsx';
+import {
+  afterMessage,
+  goTo,
+  type History,
+  isLookingBack,
+  latestPly,
+  LIVE,
+  showsYourMove,
+  step,
+  stepForKey,
+  viewedPly,
+} from './history.ts';
+import { HistoryControls, YourMove } from './HistoryControls.tsx';
 import { type ClockAnchor, runningSide } from './clock.ts';
 import { Clock } from './Clock.tsx';
 import { boardConfig } from './board-config.ts';
@@ -24,6 +38,7 @@ import {
   type Effect,
   needsPromotion,
   playMove,
+  positionAt,
   positionOf,
   type Round,
   roundFromState,
@@ -39,6 +54,16 @@ export function GamePage({ id }: { readonly id: string }) {
   const board = useRef<Api | undefined>(undefined);
   // When the server last told us the clocks: every state, move and end message resets them (P2-16).
   const [anchor, setAnchor] = useState<ClockAnchor>({ receivedAt: 0 });
+  // Which move the board shows; live unless the player has stepped back (P2-27).
+  const [history, setHistory] = useState<History>(LIVE);
+  const latestHistory = useRef<History>(LIVE);
+
+  const showHistory = useCallback((next: History) => {
+    // Leaving the live position drops a premove, which could not be seen being played.
+    if (latestHistory.current.ply === undefined && next.ply !== undefined) board.current?.cancelPremove();
+    latestHistory.current = next;
+    setHistory(next);
+  }, []);
 
   const update = useCallback((next: Round) => {
     latest.current = next;
@@ -49,7 +74,8 @@ export function GamePage({ id }: { readonly id: string }) {
     for (const effect of effects) {
       if (effect.type === 'sound') play(effect.sound);
       else if (effect.type === 'send') connection.current?.send(effect.message);
-      else if (board.current !== undefined) {
+      // A player looking back has no premove: it was dropped when they stepped back.
+      else if (board.current !== undefined && !isLookingBack(latestHistory.current, next)) {
         // The board must show the opponent's move before a premove can be played on it.
         board.current.set(boardConfig(next, positionOf(next)));
         board.current.playPremove();
@@ -71,7 +97,11 @@ export function GamePage({ id }: { readonly id: string }) {
           return;
         }
         const { round: next, effects } = applyMessage(current, message);
-        if (next !== current) update(next);
+        if (next !== current) {
+          update(next);
+          const followed = afterMessage(latestHistory.current, current, next);
+          if (followed !== latestHistory.current) showHistory(followed);
+        }
         // A refused move restarts the player's clock where it would have been all along.
         if (current.pending !== undefined && next.pending === undefined && message.t === 'rejected') {
           setAnchor(previous => ({ receivedAt: previous.receivedAt }));
@@ -81,7 +111,28 @@ export function GamePage({ id }: { readonly id: string }) {
     });
     connection.current = opened;
     return () => opened.close();
-  }, [id, update, run]);
+  }, [id, update, run, showHistory]);
+
+  // Arrow keys step through the moves, as in lila, unless the player is typing somewhere.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const which = stepForKey(event.key);
+      const current = latest.current;
+      if (which === undefined || current === undefined) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+      ) {
+        return;
+      }
+      event.preventDefault();
+      showHistory(step(latestHistory.current, current, which));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showHistory]);
 
   const send = useCallback(
     (from: Square, to: Square, promotion?: Piece) => {
@@ -118,7 +169,10 @@ export function GamePage({ id }: { readonly id: string }) {
     [send],
   );
 
-  const position = useMemo(() => (round === undefined ? undefined : positionOf(round)), [round]);
+  const position = useMemo(
+    () => (round === undefined ? undefined : positionAt(round, viewedPly(history, round))),
+    [round, history],
+  );
   const names = usePlayers(round === undefined ? [] : [round.game.players.white, round.game.players.black]);
   const config = useMemo(
     () => (round === undefined || position === undefined ? undefined : boardConfig(round, position)),
@@ -132,6 +186,7 @@ export function GamePage({ id }: { readonly id: string }) {
   const opponent: Colour = round.you === 'white' ? 'black' : 'white';
   const { clock } = round.game;
   const result = resultOf(round.game, round.you);
+  const liveMoves = positionOf(round).moves;
   const running = runningSide(clock, round.game.turn, round.game.status === 'started');
   const clockOf = (colour: Colour) => (
     <Clock
@@ -144,7 +199,7 @@ export function GamePage({ id }: { readonly id: string }) {
   );
   return (
     <div className="game">
-      <div className="game-board">
+      <div className={isLookingBack(history, round) ? 'game-board looking-back' : 'game-board'}>
         <Player
           name={names[round.game.players[opponent]] ?? '…'}
           colour={opponent}
@@ -156,7 +211,7 @@ export function GamePage({ id }: { readonly id: string }) {
           onMove={onMove}
           onReady={api => (board.current = api)}
           overlay={
-            promoting !== undefined && (
+            promoting !== undefined ? (
               <Promotion
                 square={promoting.to}
                 colour={round.you}
@@ -170,6 +225,8 @@ export function GamePage({ id }: { readonly id: string }) {
                   board.current?.set(boardConfig(round, position));
                 }}
               />
+            ) : (
+              showsYourMove(history, round) && <YourMove onReturn={() => showHistory(LIVE)} />
             )
           }
         />
@@ -182,7 +239,19 @@ export function GamePage({ id }: { readonly id: string }) {
       </div>
       <aside className="game-side">
         {result !== undefined && <Result gameId={round.game.id} result={result} />}
-        <MoveList initialFen={round.game.initialFen} moves={position.moves} score={result?.score} />
+        <MoveList
+          initialFen={round.game.initialFen}
+          moves={liveMoves}
+          score={result?.score}
+          current={viewedPly(history, round)}
+          onSelect={ply => showHistory(goTo(round, ply))}
+        />
+        <HistoryControls
+          ply={viewedPly(history, round)}
+          latest={latestPly(round)}
+          live={round.game.status === 'started'}
+          onStep={which => showHistory(step(history, round, which))}
+        />
         {status === 'reconnecting' && <p className="muted">Reconnecting…</p>}
       </aside>
     </div>

@@ -25,6 +25,8 @@ describe('the game page’s parts', () => {
   let Promotion: typeof import('./Promotion.tsx').Promotion;
   let Clock: typeof import('./Clock.tsx').Clock;
   let Result: typeof import('./Result.tsx').Result;
+  let HistoryControls: typeof import('./HistoryControls.tsx').HistoryControls;
+  let YourMove: typeof import('./HistoryControls.tsx').YourMove;
 
   before(async () => {
     vite = await createServer({ root, logLevel: 'silent', server: { middlewareMode: true, hmr: false } });
@@ -34,6 +36,9 @@ describe('the game page’s parts', () => {
     )) as typeof import('./Promotion.tsx'));
     ({ Clock } = (await vite.ssrLoadModule('/src/game/Clock.tsx')) as typeof import('./Clock.tsx'));
     ({ Result } = (await vite.ssrLoadModule('/src/game/Result.tsx')) as typeof import('./Result.tsx'));
+    ({ HistoryControls, YourMove } = (await vite.ssrLoadModule(
+      '/src/game/HistoryControls.tsx',
+    )) as typeof import('./HistoryControls.tsx'));
   });
 
   after(async () => {
@@ -46,12 +51,47 @@ describe('the game page’s parts', () => {
     );
     assert.match(
       html,
-      /<span class="move-number">6\.<\/span><span class="move">…<\/span><span class="move">Qa5<\/span>/,
+      /<span class="move-number">6\.<\/span><span class="move-gap">…<\/span><button type="button" class="move">Qa5<\/button>/,
     );
     assert.match(
       html,
-      /<span class="move-number">7\.<\/span><span class="move">Nd2<\/span><span class="move current">Bb4<\/span>/,
+      /<span class="move-number">7\.<\/span><button type="button" class="move">Nd2<\/button><button type="button" class="move current" aria-current="step">Bb4<\/button>/,
     );
+  });
+
+  test('the move list marks the move on the board while the player looks back (P2-27)', () => {
+    const html = renderToStaticMarkup(
+      createElement(MoveList, { initialFen: BLACK_TO_MOVE, moves: ['Qa5', 'Nd2', 'Bb4'], current: 1 }),
+    );
+    assert.match(html, /class="move current" aria-current="step">Qa5</);
+    assert.equal(html.match(/move current/g)?.length, 1);
+    // At the starting position no move is marked.
+    const start = renderToStaticMarkup(
+      createElement(MoveList, { initialFen: BLACK_TO_MOVE, moves: ['Qa5', 'Nd2'], current: 0 }),
+    );
+    assert.doesNotMatch(start, /move current/);
+  });
+
+  test('the history buttons stop at either end and mark an earlier position as view only', () => {
+    const noop = () => {};
+    const atStart = renderToStaticMarkup(
+      createElement(HistoryControls, { ply: 0, latest: 3, live: true, onStep: noop }),
+    );
+    assert.match(atStart, /aria-label="Starting position" title="Starting position" disabled=""/);
+    assert.match(atStart, /aria-label="Previous move" title="Previous move" disabled=""/);
+    assert.doesNotMatch(atStart, /aria-label="Next move" title="Next move" disabled/);
+    assert.match(atStart, /Earlier position: view only/);
+    const atLatest = renderToStaticMarkup(
+      createElement(HistoryControls, { ply: 3, latest: 3, live: true, onStep: noop }),
+    );
+    assert.match(atLatest, /aria-label="Latest move" title="Latest move" disabled=""/);
+    assert.doesNotMatch(atLatest, /view only/);
+    // A finished game has no live position to mistake it for.
+    const finished = renderToStaticMarkup(
+      createElement(HistoryControls, { ply: 1, latest: 3, live: false, onStep: noop }),
+    );
+    assert.doesNotMatch(finished, /view only/);
+    assert.match(renderToStaticMarkup(createElement(YourMove, { onReturn: noop })), />Your move</);
   });
 
   test('the promotion picker offers four pieces down the promotion file, in the player’s colour', () => {
@@ -134,7 +174,7 @@ describe('the game page’s parts', () => {
     );
     assert.match(
       html,
-      /<span class="move current">Qh4#<\/span><\/li><li class="move-score">0-1<\/li><\/ol>$/,
+      /<button type="button" class="move current" aria-current="step">Qh4#<\/button><\/li><li class="move-score">0-1<\/li><\/ol>$/,
     );
   });
 });
