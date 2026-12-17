@@ -23,6 +23,7 @@ describe('the game page’s parts', () => {
   let vite: ViteDevServer;
   let MoveList: typeof import('./MoveList.tsx').MoveList;
   let Promotion: typeof import('./Promotion.tsx').Promotion;
+  let Clock: typeof import('./Clock.tsx').Clock;
 
   before(async () => {
     vite = await createServer({ root, logLevel: 'silent', server: { middlewareMode: true, hmr: false } });
@@ -30,6 +31,7 @@ describe('the game page’s parts', () => {
     ({ Promotion } = (await vite.ssrLoadModule(
       '/src/game/Promotion.tsx',
     )) as typeof import('./Promotion.tsx'));
+    ({ Clock } = (await vite.ssrLoadModule('/src/game/Clock.tsx')) as typeof import('./Clock.tsx'));
   });
 
   after(async () => {
@@ -76,6 +78,26 @@ describe('the game page’s parts', () => {
       }),
     );
     assert.match(flipped, /aria-label="queen" style="left:62.5%;bottom:0%"/);
+  });
+
+  test('each clock shows its side’s time, the running one marked, a low one in red', () => {
+    const reading = { white: 60_000, black: 4_250, running: true };
+    const render = (colour: 'white' | 'black', running: 'white' | 'black' | undefined) =>
+      renderToStaticMarkup(
+        createElement(Clock, {
+          colour,
+          reading,
+          running,
+          anchor: { receivedAt: performance.now() },
+          initialSeconds: 600,
+        }),
+      );
+    assert.match(
+      render('white', 'black'),
+      /^<time class="clock" aria-label="white&#x27;s clock" role="timer">10:00<\/time>$/,
+    );
+    assert.match(render('black', 'black'), /class="clock running low"[^>]*>00:42<\/time>/);
+    assert.match(render('black', undefined), /class="clock low"[^>]*>00:42<\/time>/, 'stopped, still low');
   });
 });
 

@@ -434,3 +434,32 @@ h1 {
 .prose .callout {
   border-left: 3px solid var(--accent);
 }
+
+/* Clocks (P2-16), on each player's row: the running one stands out, a low one turns red, as on Lichess. */
+.player .clock {
+  margin-left: auto;
+  min-width: 5.5rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 0.3rem;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: right;
+}
+
+.player .clock.running {
+  background: #3d5a1e;
+  color: #fff;
+}
+
+.player .clock.low {
+  color: #ff6b6b;
+}
+
+.player .clock.running.low {
+  background: #7a2020;
+  color: #fff;
+}

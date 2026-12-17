@@ -1,6 +1,6 @@
-// A player's game (P2-15): the board, the players, the moves, connected to the server over the game's
-// WebSocket. Everything shown comes from the round, which is rebuilt from the server's messages; the page
-// only carries out the effects the round asks for. Clocks are P2-16 and the result screen P2-17.
+// A player's game (P2-15, P2-16): the board, the players and their clocks, the moves, connected to the
+// server over the game's WebSocket. Everything shown comes from the round, which is rebuilt from the
+// server's messages; the page only carries out the effects the round asks for. The result screen is P2-17.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -10,6 +10,8 @@ import type { Colour, Promotion as Piece, Square } from '@off-book/rules';
 
 import { usePlayers } from '../players.ts';
 import { Board } from './Board.tsx';
+import { type ClockAnchor, runningSide } from './clock.ts';
+import { Clock } from './Clock.tsx';
 import { boardConfig } from './board-config.ts';
 import { connectToGame, type ConnectionStatus, type GameConnection, gameSocketUrl } from './connection.ts';
 import { MoveList } from './MoveList.tsx';
@@ -32,6 +34,8 @@ export function GamePage({ id }: { readonly id: string }) {
   const latest = useRef<Round | undefined>(undefined);
   const connection = useRef<GameConnection | undefined>(undefined);
   const board = useRef<Api | undefined>(undefined);
+  // When the server last told us the clocks: every state, move and end message resets them (P2-16).
+  const [anchor, setAnchor] = useState<ClockAnchor>({ receivedAt: 0 });
 
   const update = useCallback((next: Round) => {
     latest.current = next;
@@ -56,12 +60,19 @@ export function GamePage({ id }: { readonly id: string }) {
       onStatus: setStatus,
       onMessage: message => {
         const current = latest.current;
+        if (message.t === 'state' || message.t === 'move' || message.t === 'end') {
+          setAnchor({ receivedAt: performance.now() });
+        }
         if (current === undefined) {
           if (message.t === 'state') update(roundFromState(message));
           return;
         }
         const { round: next, effects } = applyMessage(current, message);
         if (next !== current) update(next);
+        // A refused move restarts the player's clock where it would have been all along.
+        if (current.pending !== undefined && next.pending === undefined && message.t === 'rejected') {
+          setAnchor(previous => ({ receivedAt: previous.receivedAt }));
+        }
         run(effects, next);
       },
     });
@@ -80,6 +91,8 @@ export function GamePage({ id }: { readonly id: string }) {
         return;
       }
       update(sent.round);
+      // The player's clock stops as they move, not when the server confirms it.
+      setAnchor(previous => ({ ...previous, frozenAt: performance.now() }));
       connection.current?.send(sent.message);
     },
     [update],
@@ -114,6 +127,17 @@ export function GamePage({ id }: { readonly id: string }) {
   }
 
   const opponent: Colour = round.you === 'white' ? 'black' : 'white';
+  const { clock } = round.game;
+  const running = runningSide(clock, round.game.turn, round.game.status === 'started');
+  const clockOf = (colour: Colour) => (
+    <Clock
+      colour={colour}
+      reading={clock}
+      running={running}
+      anchor={anchor}
+      initialSeconds={clock.initialSeconds}
+    />
+  );
   return (
     <div className="game">
       <div className="game-board">
@@ -121,6 +145,7 @@ export function GamePage({ id }: { readonly id: string }) {
           name={names[round.game.players[opponent]] ?? '…'}
           colour={opponent}
           connected={round.opponent.connected}
+          clock={clockOf(opponent)}
         />
         <Board
           config={config}
@@ -148,6 +173,7 @@ export function GamePage({ id }: { readonly id: string }) {
           name={names[round.game.players[round.you]] ?? '…'}
           colour={round.you}
           connected={status === 'open'}
+          clock={clockOf(round.you)}
         />
       </div>
       <aside className="game-side">
@@ -159,7 +185,17 @@ export function GamePage({ id }: { readonly id: string }) {
   );
 }
 
-function Player({ name, colour, connected }: { name: string; colour: Colour; connected: boolean }) {
+function Player({
+  name,
+  colour,
+  connected,
+  clock,
+}: {
+  name: string;
+  colour: Colour;
+  connected: boolean;
+  clock: React.ReactNode;
+}) {
   return (
     <div className="player">
       <span
@@ -168,6 +204,7 @@ function Player({ name, colour, connected }: { name: string; colour: Colour; con
       />
       <span className="player-name">{name}</span>
       <span className="muted">{colour}</span>
+      {clock}
     </div>
   );
 }
