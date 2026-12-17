@@ -205,7 +205,7 @@ These run alongside Phases 2 to 5 and must be done before launch.
 - [ ] **X-08 Security.** Dependency scanning in CI, secrets out of the repository, session and CSRF protection.
 - [ ] **X-09 Accessibility.** Keyboard move entry, and screen-reader announcements of moves and clocks.
 - [ ] **X-10 Contributing guide.** Following Lichess, there is no contributor licence agreement: contributors keep their copyright and their work is licensed under AGPL-3.0-or-later when submitted. The guide says so, and covers what a good pull request looks like; setting up and running the checks are in the README (P0-06).
-- [ ] **X-11 Production environment.** A second environment from P2-01's templates, sized for launch rather than least cost, with backups (X-02) and alerts (X-01). Created only once launch is close, to avoid paying for it sooner.
+- [ ] **X-11 Production environment.** A second environment from P2-01's templates, sized for launch rather than least cost, with backups (X-02) and alerts (X-01). Created only once launch is close, to avoid paying for it sooner. Decide then how to deal with cold starts: the image carries the analysis board's 98.5 MB network (decided for staging on 17 December 2026), so either keep a replica always running or move the network out of the image.
 - [ ] **X-12 Children's code.** Off Book has no minimum age (decided 16 December 2026), so the ICO's Age appropriate design code applies in full: a data protection impact assessment, high-privacy defaults, and a check of every feature that touches children, chat above all (P5-14), against its standards. Needed before launch.
 
 ## Decisions and spikes
