@@ -24,7 +24,16 @@ before(async () => {
     store: new MemoryGameStore(),
     bus: new Bus(silentLog),
   });
-  server = await startServer({ port: 0, host: '127.0.0.1', games, authenticate, log: silentLog });
+  server = await startServer({
+    port: 0,
+    host: '127.0.0.1',
+    games,
+    authenticate,
+    log: silentLog,
+    // Players named by handle in PGN (P2-02); bob has none, so stays his id.
+    handleOf: async id => (id === 'alice' ? 'Alice' : undefined),
+    publicUrl: 'https://offbook.example',
+  });
   base = `127.0.0.1:${server.port}`;
   const created = await games.create({
     white: 'alice',
@@ -72,7 +81,9 @@ describe('HTTP', () => {
       `attachment; filename="off-book_${gameId}.pgn"`,
     );
     const pgn = await response.text();
-    assert.ok(pgn.includes('[White "alice"]'));
+    assert.ok(pgn.includes('[White "Alice"]'), 'named by handle');
+    assert.ok(pgn.includes('[Black "bob"]'), 'by id when there is no handle');
+    assert.ok(pgn.includes(`[Site "https://offbook.example/${gameId}"]`), 'the game’s own page');
     assert.ok(pgn.includes('[SetUp "1"]'));
     assert.ok(pgn.includes(`[FEN "${STANDARD_FEN}"]`));
     assert.equal((await fetch(`http://${base}/api/games/ZZZZZZZZ/pgn`)).status, 404);

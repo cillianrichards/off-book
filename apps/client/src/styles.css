@@ -147,10 +147,6 @@ h1 {
   font-weight: 600;
 }
 
-.game-over {
-  color: var(--text-strong);
-}
-
 /* File letters inside the bottom squares, at their right, where Lichess puts them; chessground's default
    shifts them a square to the right and off the edge of a phone screen. */
 .board .cg-wrap coords.files {
@@ -462,4 +458,49 @@ h1 {
 .player .clock.running.low {
   background: #7a2020;
   color: #fff;
+}
+
+/* The result of a finished game (P2-17). */
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.375rem;
+  background: var(--surface);
+  text-align: center;
+}
+
+.result > p {
+  margin: 0;
+}
+
+.result-score {
+  color: var(--text-strong);
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.result-reason {
+  color: var(--text-strong);
+}
+
+.result-you {
+  color: var(--muted);
+}
+
+.result-you.won {
+  color: var(--accent);
+}
+
+.result .button-row {
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 0.4rem;
+}
+
+.move-score {
+  color: var(--text-strong);
+  font-weight: 600;
 }

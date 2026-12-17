@@ -8,14 +8,17 @@ import { numberedMoves } from './round.ts';
 export function MoveList({
   initialFen,
   moves,
+  score,
 }: {
   readonly initialFen: string;
   readonly moves: readonly string[];
+  /** The finished game's score, shown after the last move as lila shows it. */
+  readonly score?: string | undefined;
 }) {
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     list.current?.lastElementChild?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [moves.length]);
+  }, [moves.length, score]);
 
   const rows = numberedMoves(initialFen, moves);
   const last = moves.length - 1;
@@ -35,6 +38,7 @@ export function MoveList({
           </li>
         );
       })}
+      {score !== undefined && score !== '' && <li className="move-score">{score}</li>}
     </ol>
   );
 }

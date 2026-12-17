@@ -1,6 +1,7 @@
 // A player's game (P2-15, P2-16): the board, the players and their clocks, the moves, connected to the
 // server over the game's WebSocket. Everything shown comes from the round, which is rebuilt from the
-// server's messages; the page only carries out the effects the round asks for. The result screen is P2-17.
+// server's messages; the page only carries out the effects the round asks for. Once the game ends it shows
+// the result (P2-17).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -16,6 +17,8 @@ import { boardConfig } from './board-config.ts';
 import { connectToGame, type ConnectionStatus, type GameConnection, gameSocketUrl } from './connection.ts';
 import { MoveList } from './MoveList.tsx';
 import { Promotion } from './Promotion.tsx';
+import { Result } from './Result.tsx';
+import { resultOf } from './result.ts';
 import {
   applyMessage,
   type Effect,
@@ -128,6 +131,7 @@ export function GamePage({ id }: { readonly id: string }) {
 
   const opponent: Colour = round.you === 'white' ? 'black' : 'white';
   const { clock } = round.game;
+  const result = resultOf(round.game, round.you);
   const running = runningSide(clock, round.game.turn, round.game.status === 'started');
   const clockOf = (colour: Colour) => (
     <Clock
@@ -177,9 +181,9 @@ export function GamePage({ id }: { readonly id: string }) {
         />
       </div>
       <aside className="game-side">
-        <MoveList initialFen={round.game.initialFen} moves={position.moves} />
+        {result !== undefined && <Result gameId={round.game.id} result={result} />}
+        <MoveList initialFen={round.game.initialFen} moves={position.moves} score={result?.score} />
         {status === 'reconnecting' && <p className="muted">Reconnecting…</p>}
-        {!position.playing && <p className="game-over">Game over</p>}
       </aside>
     </div>
   );

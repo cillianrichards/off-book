@@ -112,6 +112,8 @@ export async function run(options: RunOptions): Promise<void> {
       }),
       challengeRoutes(challenges, authenticate, publicUrl),
     ],
+    handleOf: async userId => (await accounts.userById(userId))?.handle,
+    publicUrl,
     ...(clientDir === undefined || clientDir === '' ? {} : { clientDir }),
   });
   log.info('listening', { port: server.port });

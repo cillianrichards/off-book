@@ -24,6 +24,7 @@ describe('the game page’s parts', () => {
   let MoveList: typeof import('./MoveList.tsx').MoveList;
   let Promotion: typeof import('./Promotion.tsx').Promotion;
   let Clock: typeof import('./Clock.tsx').Clock;
+  let Result: typeof import('./Result.tsx').Result;
 
   before(async () => {
     vite = await createServer({ root, logLevel: 'silent', server: { middlewareMode: true, hmr: false } });
@@ -32,6 +33,7 @@ describe('the game page’s parts', () => {
       '/src/game/Promotion.tsx',
     )) as typeof import('./Promotion.tsx'));
     ({ Clock } = (await vite.ssrLoadModule('/src/game/Clock.tsx')) as typeof import('./Clock.tsx'));
+    ({ Result } = (await vite.ssrLoadModule('/src/game/Result.tsx')) as typeof import('./Result.tsx'));
   });
 
   after(async () => {
@@ -98,6 +100,42 @@ describe('the game page’s parts', () => {
     );
     assert.match(render('black', 'black'), /class="clock running low"[^>]*>00:42<\/time>/);
     assert.match(render('black', undefined), /class="clock low"[^>]*>00:42<\/time>/, 'stopped, still low');
+  });
+
+  test('a finished game shows its score, why it ended, who won, and its PGN', () => {
+    const html = renderToStaticMarkup(
+      createElement(Result, {
+        gameId: 'abcd1234',
+        result: { score: '0-1', reason: 'Time out', outcome: 'Black is victorious', forYou: 'won' },
+      }),
+    );
+    assert.match(html, /<p class="result-score">0-1<\/p>/);
+    assert.match(html, /<p class="result-reason">Time out • Black is victorious<\/p>/);
+    assert.match(html, /<p class="result-you won">You won<\/p>/);
+    assert.match(html, /<a class="button" href="\/api\/games\/abcd1234\/pgn" download="">Download PGN<\/a>/);
+    assert.match(html, />Copy PGN</);
+    assert.match(html, /<a class="button primary" href="\/">New game<\/a>/);
+  });
+
+  test('an aborted game has no score and no PGN to offer', () => {
+    const html = renderToStaticMarkup(
+      createElement(Result, {
+        gameId: 'abcd1234',
+        result: { score: '', reason: 'Game aborted', outcome: '', forYou: 'aborted' },
+      }),
+    );
+    assert.doesNotMatch(html, /result-score|PGN/);
+    assert.match(html, /<p class="result-reason">Game aborted<\/p>/);
+  });
+
+  test('the move list ends with the score once the game is over', () => {
+    const html = renderToStaticMarkup(
+      createElement(MoveList, { initialFen: STANDARD_FEN, moves: ['f3', 'e5', 'g4', 'Qh4#'], score: '0-1' }),
+    );
+    assert.match(
+      html,
+      /<span class="move current">Qh4#<\/span><\/li><li class="move-score">0-1<\/li><\/ol>$/,
+    );
   });
 });
 

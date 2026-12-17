@@ -42,6 +42,10 @@ export interface ServerOptions {
   readonly clientDir?: string;
   /** Modules' own addresses, such as sign-in and challenges, tried before the game API's. */
   readonly routes?: readonly Routes[];
+  /** A player's handle, for naming them in a PGN (P2-18); their id if there is none. */
+  readonly handleOf?: (userId: string) => Promise<string | undefined>;
+  /** The site's own address, for a PGN's `Site` tag. */
+  readonly publicUrl?: string;
 }
 
 export interface RunningServer {
@@ -62,7 +66,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const client = options.clientDir === undefined ? undefined : clientFiles(options.clientDir);
 
   const http = createServer((request, response) => {
-    handleHttp(request, response, games, client, options.routes ?? []).catch((error: unknown) => {
+    handleHttp(request, response, games, client, options).catch((error: unknown) => {
       log.error('http request failed', { url: request.url, ...errorFields(error) });
       if (!response.headersSent) json(response, 500, { error: 'Internal error' });
       else response.destroy();
@@ -144,10 +148,10 @@ async function handleHttp(
   response: ServerResponse,
   games: GameService,
   client: ClientFiles | undefined,
-  routes: readonly Routes[],
+  options: ServerOptions,
 ): Promise<void> {
   const url = new URL(request.url ?? '/', 'http://off-book.invalid');
-  for (const route of routes) if (await route(request, response, url)) return;
+  for (const route of options.routes ?? []) if (await route(request, response, url)) return;
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.setHeader('Allow', 'GET, HEAD');
     return json(response, 405, { error: 'Method not allowed' });
@@ -165,8 +169,12 @@ async function handleHttp(
   if (pgnOf !== undefined && GAME_ID.test(pgnOf)) {
     const record = await games.record(pgnOf);
     if (record === undefined) return json(response, 404, { error: 'No such game' });
-    // Players are named by their Off Book user ids until accounts have handles (P2-02).
-    const text = gamePgn(record, { names: record.players });
+    // Players by their handles (P2-02), and the game by its page, which is at its id.
+    const nameOf = async (id: string) => (await options.handleOf?.(id)) ?? id;
+    const text = gamePgn(record, {
+      names: { white: await nameOf(record.players.white), black: await nameOf(record.players.black) },
+      ...(options.publicUrl === undefined ? {} : { site: `${options.publicUrl}/${record.id}` }),
+    });
     response.writeHead(200, {
       'Content-Type': 'application/x-chess-pgn; charset=utf-8',
       'Content-Disposition': `attachment; filename="off-book_${record.id}.pgn"`,
