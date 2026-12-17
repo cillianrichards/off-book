@@ -19,6 +19,8 @@ import {
   type Routes,
   setCookie,
 } from '../http.ts';
+import type { AutoThreefold, Preferences, TakebackPreference } from '@off-book/protocol';
+
 import type { Authenticate } from '../server.ts';
 import { checkHandle } from './handle.ts';
 import { safeReturn, SESSION_MS, SIGN_UP_MS, type SignIn } from './sign-in.ts';
@@ -90,6 +92,28 @@ export function accountRoutes(options: AccountRoutesOptions): Routes {
         signUpPending: user === undefined && (await signIn.pending(cookie(request, SIGN_UP_COOKIE))),
         devSignIn: options.devSignIn === true,
       });
+      return true;
+    }
+
+    // A player's game preferences (P2-23, P2-25), as lila's "Game behaviour" settings.
+    if (path === '/api/preferences' && (method === 'GET' || method === 'PUT')) {
+      const userId = await signIn.userOf(cookie(request, SESSION_COOKIE));
+      if (userId === undefined) {
+        json(response, 401, { error: 'Sign in to set preferences' });
+        return true;
+      }
+      if (method === 'GET') {
+        json(response, 200, await store.preferences(userId));
+        return true;
+      }
+      if (!fromOwnPages(request, publicUrl)) return refuse(response);
+      const preferences = parsePreferences(await readJson(request));
+      if (preferences === undefined) {
+        json(response, 400, { error: 'Not a set of preferences' });
+        return true;
+      }
+      await store.setPreferences(userId, preferences, options.now());
+      json(response, 200, preferences);
       return true;
     }
 
@@ -171,3 +195,13 @@ function refuse(response: Parameters<Routes>[1]): true {
 }
 
 export { safeReturn };
+
+/** A complete set of preferences with lila's choices, or undefined for anything else. */
+export function parsePreferences(value: unknown): Preferences | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { autoThreefold, takeback } = value as { autoThreefold?: unknown; takeback?: unknown };
+  const threefolds: readonly unknown[] = ['always', 'time', 'never'];
+  const takebacks: readonly unknown[] = ['always', 'casual', 'never'];
+  if (!threefolds.includes(autoThreefold) || !takebacks.includes(takeback)) return undefined;
+  return { autoThreefold: autoThreefold as AutoThreefold, takeback: takeback as TakebackPreference };
+}

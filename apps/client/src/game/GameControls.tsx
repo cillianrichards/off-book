@@ -6,7 +6,7 @@ import { useState } from 'react';
 
 import type { ClientMessage } from '@off-book/protocol';
 
-import { canAbort, canResign, drawState } from './controls.ts';
+import { canAbort, canClaimThreefold, canResign, drawState } from './controls.ts';
 import type { Round } from './round.ts';
 
 export function GameControls({
@@ -40,6 +40,14 @@ export function GameControls({
   const draw = drawState(round);
   return (
     <>
+      {canClaimThreefold(round) && (
+        <div className="game-offer" role="group" aria-label="Threefold repetition">
+          <span>Threefold repetition</span>
+          <button type="button" className="button primary" onClick={() => send({ t: 'threefold' })}>
+            Claim a draw
+          </button>
+        </div>
+      )}
       {draw === 'answer' && (
         <div className="game-offer" role="group" aria-label="Draw offer">
           <span>Your opponent offers a draw</span>

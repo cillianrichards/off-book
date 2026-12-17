@@ -20,6 +20,7 @@ import {
 import type { GameRecord } from './store.ts';
 
 import type {
+  AutoThreefold,
   ClockReading,
   ClockSettings,
   ClockView,
@@ -63,6 +64,8 @@ export type MoveOutcome =
       readonly ending?: Ending;
       /** Whether the move withdrew an offer: the opponent's draw offer lapses when they are answered with a move. */
       readonly offersChanged: boolean;
+      /** Whether the position has now occurred three times, so either player may claim a draw (P2-23). */
+      readonly threefold: boolean;
     }
   /**
    * The mover's time had run out before the move arrived: it is not played, and the game is over on
@@ -310,6 +313,7 @@ export class LiveGame {
       uci: played.uci,
       fen: this.#chess.fen,
       offersChanged,
+      threefold: outcome === undefined && this.#chess.canClaimThreefold,
     } as const;
     if (outcome === undefined) return { ...moved, clock: this.clockAt(now) };
     const result: Result =
@@ -360,12 +364,40 @@ export class LiveGame {
       kind: 'ended' as const,
       ending: this.#end({ status: 'finished', result: '1/2-1/2', termination }, now),
     });
+    // As lila's Drawer: on a threefold repetition, the draw button claims it.
+    if (this.threefold) return draw('threefoldRepetition');
     if (this.#drawOffer === other(colour)) return draw('agreement');
     if (this.#drawOffer === colour || this.offeredDrawRecently(colour)) return undefined;
     if (this.#chess.cannotMate(other(colour))) return draw('insufficientMaterialClaim');
     this.#drawOffer = colour;
     this.#drawOffers[colour].push(this.ply);
     return { kind: 'offered' };
+  }
+
+  /**
+   * Whether the position on the board has occurred three times, so either player may claim a draw, as
+   * lila lets either claim it (P2-23). Fivefold repetition ends the game by itself (P2-03).
+   */
+  get threefold(): boolean {
+    return this.drawable && this.#chess.canClaimThreefold;
+  }
+
+  /** Claims a draw by threefold repetition (P2-23), for either player. */
+  claimThreefold(now: number): Ending | undefined {
+    if (!this.threefold) return undefined;
+    return this.#end({ status: 'finished', result: '1/2-1/2', termination: 'threefoldRepetition' }, now);
+  }
+
+  /**
+   * Whether a threefold repetition is claimed for a player without asking, as lila's `autoThreefold`
+   * decides: if they offered a draw in the last 20 plies, or their preference says always, or says so
+   * when under 30 seconds remain on their clock and they do.
+   */
+  claimsThreefoldFor(colour: Colour, preference: AutoThreefold, now: number): boolean {
+    if (!this.threefold) return false;
+    if (this.offeredDrawRecently(colour)) return true;
+    if (preference === 'always') return true;
+    return preference === 'time' && remainingAt(this.#clock, colour, now) < 3000;
   }
 
   /** Declines the opponent's draw offer; false if there is none to decline. */
@@ -442,6 +474,7 @@ export class LiveGame {
       ...(this.#ending === undefined ? {} : { termination: this.#ending.termination }),
       ...(this.drawOffer === undefined ? {} : { drawOffer: this.drawOffer }),
       ...(this.lastDrawOffer === undefined ? {} : { lastDrawOffer: this.lastDrawOffer }),
+      ...(this.threefold ? { threefold: true } : {}),
       clock: { ...this.clock, ...this.clockAt(now) },
     };
   }

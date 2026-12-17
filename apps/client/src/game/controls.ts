@@ -22,6 +22,11 @@ export function canResign(round: Round): boolean {
   return round.game.status === 'started' && round.game.ply >= 2;
 }
 
+/** Claim a draw by threefold repetition, which either player may while the position stands (P2-23). */
+export function canClaimThreefold(round: Round): boolean {
+  return round.game.status === 'started' && round.game.threefold === true;
+}
+
 /**
  * The draw button (P2-22): offered once the game can no longer be aborted, as lila's `drawable`. While
  * the opponent offers, the player answers instead; while the player offers, it waits.

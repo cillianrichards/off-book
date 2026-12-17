@@ -52,6 +52,8 @@ export interface GameView {
   readonly drawOffer?: Colour;
   /** The ply of each side's latest draw offer: a player may not offer again within 20 plies, as in lila. */
   readonly lastDrawOffer?: Partial<Record<Colour, number>>;
+  /** Set while the position has occurred three times, so either player may claim a draw (P2-23). */
+  readonly threefold?: true;
 }
 
 export type ClientMessage =
@@ -66,6 +68,8 @@ export type ClientMessage =
   | { readonly t: 'resign' }
   /** The draw button (P2-22): offers a draw, or accepts the opponent's; `yes: false` declines it. */
   | { readonly t: 'draw'; readonly yes: boolean }
+  /** Claims a draw by threefold repetition (P2-23). */
+  | { readonly t: 'threefold' }
   /** Asks for the whole game again, as a client does when the plies it was sent skip one (P2-09). */
   | { readonly t: 'resync' }
   /** Claims the game from an opponent who has left it (P2-10). */
@@ -106,6 +110,8 @@ export type ServerMessage =
       readonly uci: string;
       readonly fen: string;
       readonly clock: ClockReading;
+      /** Set when the move repeats a position for the third time, so either player may claim a draw (P2-23). */
+      readonly threefold?: true;
     }
   | {
       readonly t: 'end';
@@ -160,3 +166,21 @@ export interface PlayerView {
   readonly id: string;
   readonly handle: string;
 }
+
+/**
+ * Whether a threefold repetition is claimed for a player automatically (P2-23), with lila's choices: always,
+ * only with under 30 seconds on their clock, or never.
+ */
+export type AutoThreefold = 'always' | 'time' | 'never';
+
+/** Whether takebacks may be proposed in a player's games (P2-25), with lila's choices. */
+export type TakebackPreference = 'always' | 'casual' | 'never';
+
+/** A player's game preferences, as lila keeps them. */
+export interface Preferences {
+  readonly autoThreefold: AutoThreefold;
+  readonly takeback: TakebackPreference;
+}
+
+/** lila's defaults, which a player has until they change them. */
+export const DEFAULT_PREFERENCES: Preferences = { autoThreefold: 'always', takeback: 'always' };

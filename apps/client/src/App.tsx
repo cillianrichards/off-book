@@ -6,6 +6,7 @@ import { type Account, getJson, postJson, signInUrl } from './api.ts';
 import { HomePage } from './HomePage.tsx';
 import { AnalysisPage } from './analysis/AnalysisPage.tsx';
 import { IdPage } from './IdPage.tsx';
+import { PreferencesPage } from './PreferencesPage.tsx';
 import { PrivacyPage } from './PrivacyPage.tsx';
 import type { Route } from './route.ts';
 import { SignUpPage } from './SignUpPage.tsx';
@@ -49,6 +50,7 @@ function AccountMenu({ account }: { readonly account: Account }) {
   return (
     <div className="header-account">
       <span className="header-handle">{account.user.handle}</span>
+      <a href="/preferences">Preferences</a>
       <button
         type="button"
         className="link-button"
@@ -63,6 +65,7 @@ function Page({ route, account }: { readonly route: Route; readonly account: Acc
   if (route.page === 'home') return <HomePage account={account} />;
   if (route.page === 'signUp') return <SignUpPage account={account} />;
   if (route.page === 'privacy') return <PrivacyPage />;
+  if (route.page === 'preferences') return <PreferencesPage account={account} />;
   if (route.page === 'game') return <IdPage id={route.id} account={account} />;
   if (route.page === 'analysis') return <AnalysisPage id={route.id} account={account} />;
   return (

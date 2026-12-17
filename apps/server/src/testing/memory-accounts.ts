@@ -1,6 +1,8 @@
 // The accounts store in memory, for tests; it keeps the same contract as PostgreSQL's
 // (testing/accounts-contract.ts).
 
+import { DEFAULT_PREFERENCES, type Preferences } from '@off-book/protocol';
+
 import type { AccountStore, Created, NewUser, Provider, SignUp, User } from '../accounts/index.ts';
 
 export class MemoryAccountStore implements AccountStore {
@@ -8,6 +10,7 @@ export class MemoryAccountStore implements AccountStore {
   readonly #identities = new Map<string, string>();
   readonly #sessions = new Map<string, { userId: string; expiresAt: number }>();
   readonly #signUps = new Map<string, SignUp>();
+  readonly #preferences = new Map<string, Preferences>();
 
   async userById(id: string): Promise<User | undefined> {
     return this.#users.get(id);
@@ -42,6 +45,14 @@ export class MemoryAccountStore implements AccountStore {
   async setEmail(userId: string, email: string | null): Promise<void> {
     const user = this.#users.get(userId);
     if (user !== undefined) this.#users.set(userId, { ...user, email });
+  }
+
+  async preferences(userId: string): Promise<Preferences> {
+    return this.#preferences.get(userId) ?? DEFAULT_PREFERENCES;
+  }
+
+  async setPreferences(userId: string, preferences: Preferences): Promise<void> {
+    this.#preferences.set(userId, preferences);
   }
 
   /** Closes an account, as moderation will (P5); its sessions stop working. */

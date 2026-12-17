@@ -904,3 +904,22 @@ h1 {
   flex: 1 1 100%;
   color: var(--text-strong);
 }
+
+/* Preferences (P2-23, P2-25), as lila's settings: a legend over each choice's options. */
+.preferences fieldset {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--surface);
+}
+
+.preferences legend {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.preferences label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}

@@ -63,6 +63,7 @@ export async function run(options: RunOptions): Promise<void> {
   const pool = new pg.Pool({ connectionString: databaseUrl });
   // An idle connection that fails is replaced by the pool; without a listener the error would crash us.
   pool.on('error', error => log.warn('database connection lost', errorFields(error)));
+  const accounts = new PostgresAccountStore(pool);
   const games = new GameService({
     time: realTime,
     log,
@@ -71,10 +72,10 @@ export async function run(options: RunOptions): Promise<void> {
     bus: new Bus<GameEvent>(log),
     ...(options.saveDelayMs === undefined ? {} : { saveDelayMs: options.saveDelayMs }),
     waitForResume: true,
+    preferencesOf: userId => accounts.preferences(userId),
   });
   const publicUrl = publicUrlFromEnvironment(port);
   const lichessUrl = process.env.LICHESS_URL ?? 'https://lichess.org';
-  const accounts = new PostgresAccountStore(pool);
   const signIn = new SignIn({
     store: accounts,
     lichess: new HttpLichessApi(lichessUrl),

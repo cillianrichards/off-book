@@ -20,10 +20,14 @@ export async function getJson<T>(path: string): Promise<Answer<T>> {
   return answer<T>(await fetch(path, { headers: { Accept: 'application/json' } }));
 }
 
-export async function postJson<T>(path: string, body: unknown = {}): Promise<Answer<T>> {
+export async function postJson<T>(
+  path: string,
+  body: unknown = {},
+  method: 'POST' | 'PUT' = 'POST',
+): Promise<Answer<T>> {
   return answer<T>(
     await fetch(path, {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body),
     }),

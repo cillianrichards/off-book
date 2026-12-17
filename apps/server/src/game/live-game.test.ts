@@ -70,6 +70,7 @@ describe('move (P2-06)', () => {
       uci: 'e2e4',
       fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
       offersChanged: false,
+      threefold: false,
       clock: { white: 60_000, black: 60_000, running: false },
     });
     assert.equal(game.ply, 1);
@@ -133,6 +134,7 @@ describe('move (P2-06)', () => {
       uci: 'd8h4',
       fen: 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3',
       offersChanged: false,
+      threefold: false,
       clock: { white: 60_000, black: 60_000, running: false },
       ending: { status: 'finished', result: '0-1', termination: 'checkmate' },
     });
@@ -251,6 +253,58 @@ describe('draw offers', () => {
       kind: 'ended',
       ending: { status: 'finished', result: '1/2-1/2', termination: 'insufficientMaterialClaim' },
     });
+  });
+});
+
+describe('threefold repetition (P2-23)', () => {
+  const SHUFFLE = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+
+  test('lets either player claim a draw once the position has occurred three times', () => {
+    const game = newGame();
+    play(game, [...SHUFFLE, ...SHUFFLE.slice(0, 3)]);
+    assert.equal(game.threefold, false);
+    assert.equal(game.claimThreefold(NOW), undefined);
+    const [last] = play(game, [SHUFFLE[3] as string]);
+    assert.equal(last?.kind === 'moved' && last.threefold, true);
+    assert.equal(game.threefold, true);
+    assert.equal(game.view(NOW).threefold, true);
+    // The next move leaves the repeated position, and the claim with it.
+    const elsewhere = newGame();
+    play(elsewhere, [...SHUFFLE, ...SHUFFLE, 'e2e4']);
+    assert.equal(elsewhere.threefold, false);
+    assert.deepEqual(game.claimThreefold(NOW), {
+      status: 'finished',
+      result: '1/2-1/2',
+      termination: 'threefoldRepetition',
+    });
+  });
+
+  test('the draw button claims it, as lila’s does', () => {
+    const game = newGame();
+    play(game, [...SHUFFLE, ...SHUFFLE]);
+    assert.deepEqual(game.drawYes('black', NOW), {
+      kind: 'ended',
+      ending: { status: 'finished', result: '1/2-1/2', termination: 'threefoldRepetition' },
+    });
+  });
+
+  test('is claimed for a player by preference, or for one who offered a draw in the last 20 plies', () => {
+    const game = newGame();
+    play(game, ['e2e4', 'e7e5']);
+    game.drawYes('white', NOW);
+    game.drawNo('black');
+    play(game, [...SHUFFLE, ...SHUFFLE]);
+    assert.ok(game.threefold);
+    assert.ok(game.claimsThreefoldFor('white', 'never', NOW), 'White offered at ply 2, within 20 plies');
+    assert.equal(game.claimsThreefoldFor('black', 'never', NOW), false);
+    assert.ok(game.claimsThreefoldFor('black', 'always', NOW));
+    assert.equal(game.claimsThreefoldFor('black', 'time', NOW), false, 'ten minutes left');
+
+    // With under 30 seconds left: White is to move, so White's clock is the one running down.
+    const timed = newGame();
+    play(timed, [...SHUFFLE, ...SHUFFLE]);
+    assert.equal(timed.claimsThreefoldFor('white', 'time', NOW + (600 - 31) * 1000), false);
+    assert.ok(timed.claimsThreefoldFor('white', 'time', NOW + (600 - 25) * 1000));
   });
 });
 

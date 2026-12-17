@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import type { Preferences } from '@off-book/protocol';
 import { STANDARD_FEN } from '@off-book/rules';
 
 import { Bus } from '../bus.ts';
@@ -32,14 +33,26 @@ interface Table {
 }
 
 /** A game with both players connected and their opening state messages already taken. */
-async function table(initialFen = STANDARD_FEN, store = new MemoryGameStore()): Promise<Table> {
+type Says = (message: unknown) => Promise<void>;
+
+async function table(
+  initialFen = STANDARD_FEN,
+  store = new MemoryGameStore(),
+  preferencesOf?: (userId: string) => Promise<Preferences>,
+): Promise<Table> {
   const time = new FakeTime();
   const bus = new Bus<GameEvent>(silentLog);
   const events: GameEvent[] = [];
   for (const type of ['game.started', 'game.finished', 'game.aborted'] as const) {
     bus.subscribe(type, event => events.push(event));
   }
-  const service = new GameService({ time, log: silentLog, store, bus });
+  const service = new GameService({
+    time,
+    log: silentLog,
+    store,
+    bus,
+    ...(preferencesOf === undefined ? {} : { preferencesOf }),
+  });
   const created = await service.create({
     white: 'alice',
     black: 'bob',
@@ -198,6 +211,38 @@ describe('draw offers', () => {
     await blackSays({ t: 'draw', yes: false });
     assert.deepEqual(white.take(), [{ t: 'offers', lastDrawOffer: { white: 2 } }]);
     assert.deepEqual(black.take(), [{ t: 'offers', lastDrawOffer: { white: 2 } }]);
+  });
+});
+
+describe('threefold repetition (P2-23)', () => {
+  const shuffle = async (says: { whiteSays: Says; blackSays: Says }, from: number) => {
+    const moves = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+    for (const [index, uci] of moves.entries()) {
+      await (index % 2 === 0 ? says.whiteSays : says.blackSays)({ t: 'move', ply: from + index, uci });
+    }
+  };
+
+  test('is claimed at once by lila’s default preference', async () => {
+    const t = await table();
+    await shuffle(t, 0);
+    await shuffle(t, 4);
+    const [end] = t.white.of('end');
+    assert.equal(end?.t === 'end' ? `${end.result} ${end.termination}` : '', '1/2-1/2 threefoldRepetition');
+    assert.equal(t.black.of('move').at(-1)?.threefold, true, 'the move that repeated it is told first');
+  });
+
+  test('with automatic claims off, either player may claim it, until a move leaves the position', async () => {
+    const never = async (): Promise<Preferences> => ({ autoThreefold: 'never', takeback: 'always' });
+    const t = await table(STANDARD_FEN, new MemoryGameStore(), never);
+    await t.whiteSays({ t: 'threefold' });
+    assert.deepEqual(t.white.of('rejected'), [{ t: 'rejected', reason: 'notAllowed', ply: 0 }]);
+    await shuffle(t, 0);
+    await shuffle(t, 4);
+    assert.deepEqual(t.white.of('end'), []);
+    assert.equal(t.white.of('move').at(-1)?.threefold, true);
+    await t.blackSays({ t: 'threefold' });
+    const [end] = t.white.of('end');
+    assert.equal(end?.t === 'end' ? end.termination : '', 'threefoldRepetition');
   });
 });
 

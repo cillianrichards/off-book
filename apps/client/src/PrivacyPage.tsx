@@ -5,7 +5,7 @@
 // Keep it true: when a feature starts collecting something new (chat, P5-14; device signals, P5-10), this
 // page changes first, with a new date. A server test checks that every cookie the server sets is named here.
 
-export const PRIVACY_UPDATED = '16 December 2026';
+export const PRIVACY_UPDATED = '17 December 2026';
 const CONTACT = 'cillianrichards@gmail.com';
 
 export function PrivacyPage() {
@@ -76,6 +76,13 @@ export function PrivacyPage() {
         your account, your games stay but your name is removed from them.
       </p>
 
+      <h3>Your preferences</h3>
+      <p>
+        If you change your game preferences, such as whether a threefold repetition is claimed for you
+        automatically, we keep your choices to apply them in your games. The lawful basis is <em>contract</em>
+        . They are kept until your account is deleted.
+      </p>
+
       <h3>Cookies</h3>
       <p>
         We use only cookies that the site needs in order to work, so we do not ask for consent to them. None
@@ -94,7 +101,11 @@ export function PrivacyPage() {
           minutes.
         </li>
       </ul>
-      <p>Nothing else is stored on your device.</p>
+      <p>
+        Nothing else is stored on your device, apart from the files your browser keeps to show the site
+        quickly, such as the chess engine the analysis board runs on your device. Your browser decides how
+        long to keep them, and you can clear them at any time.
+      </p>
 
       <h3>Records of how the site is running</h3>
       <p>

@@ -2,6 +2,8 @@
 // sign-ins waiting for a handle. PostgreSQL in the live server, memory in tests; both keep one contract
 // (testing/accounts-contract.ts).
 
+import type { Preferences } from '@off-book/protocol';
+
 export type Provider = 'lichess';
 
 export interface User {
@@ -37,6 +39,9 @@ export interface AccountStore {
   /** Makes the user and links its identity together, or neither. */
   createUser(user: NewUser): Promise<Created>;
   setEmail(userId: string, email: string | null): Promise<void>;
+  /** A player's game preferences, or lila's defaults if they have never set any (P2-23, P2-25). */
+  preferences(userId: string): Promise<Preferences>;
+  setPreferences(userId: string, preferences: Preferences, now: number): Promise<void>;
 
   createSession(session: {
     tokenSha256: string;

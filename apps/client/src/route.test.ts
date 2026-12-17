@@ -13,6 +13,10 @@ test('reads a game page at the game id, as lila does', () => {
   assert.deepEqual(routeOf('/abcD1234/'), { page: 'game', id: 'abcD1234' });
 });
 
+test('reads the preferences page', () => {
+  assert.deepEqual(routeOf('/preferences'), { page: 'preferences' });
+});
+
 test('reads a game’s analysis board beneath the game', () => {
   assert.deepEqual(routeOf('/abcD1234/analysis'), { page: 'analysis', id: 'abcD1234' });
   assert.deepEqual(routeOf('/abcD1234/analysis/'), { page: 'analysis', id: 'abcD1234' });

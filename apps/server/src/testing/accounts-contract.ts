@@ -69,6 +69,16 @@ export function accountsContract(store: () => AccountStore, made: Set<string>): 
     assert.equal((await store().userById(input.id))?.email, 'new@example.org');
   });
 
+  test('a player has lila’s default preferences until they set their own', async () => {
+    const input = newUser();
+    await store().createUser(input);
+    assert.deepEqual(await store().preferences(input.id), { autoThreefold: 'always', takeback: 'always' });
+    await store().setPreferences(input.id, { autoThreefold: 'time', takeback: 'casual' }, 1);
+    assert.deepEqual(await store().preferences(input.id), { autoThreefold: 'time', takeback: 'casual' });
+    await store().setPreferences(input.id, { autoThreefold: 'never', takeback: 'never' }, 2);
+    assert.deepEqual(await store().preferences(input.id), { autoThreefold: 'never', takeback: 'never' });
+  });
+
   test('a session names its user until it expires or is deleted', async () => {
     const input = newUser();
     await store().createUser(input);

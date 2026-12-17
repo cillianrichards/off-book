@@ -50,13 +50,16 @@ export function applyMessage(round: Round, message: ServerMessage): { round: Rou
       if (message.ply < round.game.ply) return { round, effects: [] };
       // A gap: one or more moves were missed, so rebuild from the whole game (P2-09).
       if (message.ply > round.game.ply) return { round, effects: [resync] };
+      // Each move says afresh whether the position may be claimed for threefold repetition (P2-23).
+      const { threefold: _threefold, ...before } = round.game;
       const game: GameView = {
-        ...round.game,
+        ...before,
         moves: [...round.game.moves, message.san],
         ply: message.ply + 1,
         fen: message.fen,
         turn: round.game.turn === 'white' ? 'black' : 'white',
         clock: { ...round.game.clock, ...message.clock },
+        ...(message.threefold === true ? { threefold: true } : {}),
       };
       const ownConfirmed = round.pending?.ply === message.ply && round.pending.uci === message.uci;
       const next: Round = { you: round.you, game, opponent: round.opponent };

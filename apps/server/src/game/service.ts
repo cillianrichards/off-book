@@ -3,6 +3,7 @@
 // service decides and tells both players.
 
 import type { Colour } from '@off-book/rules';
+import { DEFAULT_PREFERENCES, type Preferences } from '@off-book/protocol';
 
 import { errorFields, type Log } from '../log.ts';
 import type { Time, Timer } from '../time.ts';
@@ -59,6 +60,8 @@ export interface GameServiceOptions {
    * live-games lock must not load a game, even to show it, or it would hold a copy it does not own.
    */
   readonly waitForResume?: boolean;
+  /** A player's preferences, for claiming a threefold repetition for them (P2-23); lila's defaults if absent. */
+  readonly preferencesOf?: (userId: string) => Promise<Preferences>;
 }
 
 interface Entry {
@@ -74,6 +77,8 @@ interface Entry {
   saving: Promise<void>;
   /** Events to publish once the state they describe is saved (P2-11). */
   readonly unpublished: GameEvent[];
+  /** A decision waiting on something outside the game, such as the players' preferences (P2-23). */
+  deciding: Promise<void>;
 }
 
 // D-01: a move is saved within 30 seconds, the delay lila's GameProxy uses.
@@ -92,6 +97,7 @@ export class GameService {
   readonly #store: GameStore;
   readonly #bus: GameBus;
   readonly #saveDelayMs: number;
+  readonly #preferencesOf: ((userId: string) => Promise<Preferences>) | undefined;
   readonly #games = new Map<string, Entry>();
   readonly #startedAt: number;
   #stopping = false;
@@ -105,6 +111,7 @@ export class GameService {
     this.#store = options.store;
     this.#bus = options.bus;
     this.#saveDelayMs = options.saveDelayMs ?? SAVE_DELAY_MS;
+    this.#preferencesOf = options.preferencesOf;
     this.#startedAt = this.#time.now();
     this.#loaded = new Promise(resolve => {
       this.#resolveLoaded = resolve;
@@ -224,6 +231,7 @@ export class GameService {
 
   /** Resolves once every save already started has finished. */
   async settled(): Promise<void> {
+    await Promise.all([...this.#games.values()].map(entry => entry.deciding));
     await Promise.all([...this.#games.values()].map(entry => entry.saving));
   }
 
@@ -244,6 +252,7 @@ export class GameService {
       sockets: { white: new Set(), black: new Set() },
       offlineSince: { white: now, black: now },
       saving: Promise.resolve(),
+      deciding: Promise.resolve(),
       unpublished: [],
     };
     this.#games.set(game.id, entry);
@@ -302,7 +311,16 @@ export class GameService {
         else if (outcome.kind === 'flagged') this.#finish(entry, this.#timeRanOut(entry, now));
         else {
           const { ply, san, uci, fen, clock } = outcome;
-          const played: ServerMessage = { t: 'move', ply, san, uci, fen, clock };
+          const played: ServerMessage = {
+            t: 'move',
+            ply,
+            san,
+            uci,
+            fen,
+            clock,
+            ...(outcome.threefold ? { threefold: true } : {}),
+          };
+          if (outcome.threefold && outcome.ending === undefined) this.#autoThreefold(entry);
           if (outcome.ending !== undefined) this.#finish(entry, outcome.ending, played);
           else if (outcome.offersChanged) {
             // Told after the move, so a player never sees the offer go before the move that withdrew it.
@@ -339,6 +357,12 @@ export class GameService {
         else socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
         break;
       }
+      case 'threefold': {
+        const ending = game.claimThreefold(now);
+        if (ending === undefined) socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
+        else this.#finish(entry, ending);
+        break;
+      }
       case 'resign': {
         const ending = game.resign(colour, now);
         if (ending === undefined) socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
@@ -346,6 +370,28 @@ export class GameService {
         break;
       }
     }
+  }
+
+  // A threefold repetition is claimed for a player who has asked for that, as lila's Drawer does after a
+  // move: it reads both players' preferences, so it ends the game a moment after the move is told.
+  #autoThreefold(entry: Entry): void {
+    const { game } = entry;
+    const ply = game.ply;
+    const preferencesOf = this.#preferencesOf;
+    entry.deciding = entry.deciding.then(async () => {
+      const preferences = await Promise.all(
+        (['white', 'black'] as const).map(async colour =>
+          preferencesOf === undefined ? DEFAULT_PREFERENCES : await preferencesOf(game.players[colour]),
+        ),
+      );
+      const now = this.#time.now();
+      if (game.ply !== ply) return;
+      const claimed = (['white', 'black'] as const).some((colour, index) =>
+        game.claimsThreefoldFor(colour, preferences[index]?.autoThreefold ?? 'always', now),
+      );
+      const ending = claimed ? game.claimThreefold(now) : undefined;
+      if (ending !== undefined) this.#finish(entry, ending);
+    });
   }
 
   // Both players hear of an offer made, answered or lapsed. Offers are not saved: they live with the game in

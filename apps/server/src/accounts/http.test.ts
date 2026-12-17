@@ -130,6 +130,38 @@ describe('signing in with Lichess', () => {
     assert.equal((await post('/api/sign-up', { handle: 'Another' }, signUp)).status, 410);
   });
 
+  test('a signed-in player reads and sets their game preferences (P2-23, P2-25)', async () => {
+    const first = await viaLichess({ id: 'chooser' });
+    const signUp = `off_book_sign_up=${cookiesOf(first).off_book_sign_up}`;
+    const signedUp = await post('/api/sign-up', { handle: 'Chooser' }, signUp);
+    const session = `off_book_session=${cookiesOf(signedUp).off_book_session}`;
+    assert.equal((await get('/api/preferences')).status, 401);
+    assert.deepEqual(await (await get('/api/preferences', session)).json(), {
+      autoThreefold: 'always',
+      takeback: 'always',
+    });
+    const put = (body: unknown, origin = PUBLIC) =>
+      fetch(`${base}/api/preferences`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', origin, cookie: session },
+        body: JSON.stringify(body),
+      });
+    assert.equal((await put({ autoThreefold: 'time', takeback: 'casual' })).status, 200);
+    assert.deepEqual(await (await get('/api/preferences', session)).json(), {
+      autoThreefold: 'time',
+      takeback: 'casual',
+    });
+    assert.equal((await put({ autoThreefold: 'sometimes', takeback: 'casual' })).status, 400);
+    assert.equal(
+      (await put({ autoThreefold: 'never', takeback: 'never' }, 'https://evil.example')).status,
+      403,
+    );
+    assert.equal(
+      ((await (await get('/api/preferences', session)).json()) as { autoThreefold: string }).autoThreefold,
+      'time',
+    );
+  });
+
   test('a returning player is signed in straight away, with their email refreshed', async () => {
     const first = await viaLichess({ id: 'returner', email: 'old@example.org' });
     const signUp = `off_book_sign_up=${cookiesOf(first).off_book_sign_up}`;

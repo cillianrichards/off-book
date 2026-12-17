@@ -134,7 +134,7 @@ describe('the shell', () => {
       /until your account is deleted/,
       /Information Commissioner/,
       /0303 123 1113/,
-      /Last updated 16 December 2026/,
+      /Last updated 17 December 2026/,
     ]) {
       assert.match(html, required);
     }

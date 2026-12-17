@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { STANDARD_FEN } from '@off-book/rules';
 import type { GameView } from '@off-book/protocol';
 
-import { canAbort, canResign, drawState, movesBy } from './controls.ts';
+import { canAbort, canClaimThreefold, canResign, drawState, movesBy } from './controls.ts';
 import { applyMessage, roundFromState } from './round.ts';
 
 const BLACK_FIRST = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
@@ -69,4 +69,28 @@ test('the draw button offers, waits while the player offers, and answers the opp
   assert.equal(drawState({ ...declined, you: 'black' }), 'offer');
   assert.equal(drawState({ ...declined, game: { ...declined.game, ply: 22 } }), 'recent');
   assert.equal(drawState({ ...declined, game: { ...declined.game, ply: 23 } }), 'offer');
+});
+
+test('a threefold repetition may be claimed until the next move leaves it', () => {
+  const playing = round(2, 'black');
+  assert.equal(canClaimThreefold(playing), false);
+  const repeated = applyMessage(playing, {
+    t: 'move',
+    ply: 2,
+    san: 'Nf3',
+    uci: 'g1f3',
+    fen: STANDARD_FEN,
+    clock: { white: 60_000, black: 60_000, running: true },
+    threefold: true,
+  }).round;
+  assert.ok(canClaimThreefold(repeated));
+  const left = applyMessage(repeated, {
+    t: 'move',
+    ply: 3,
+    san: 'e5',
+    uci: 'e7e5',
+    fen: STANDARD_FEN,
+    clock: { white: 60_000, black: 60_000, running: true },
+  }).round;
+  assert.equal(canClaimThreefold(left), false);
 });

@@ -2,6 +2,13 @@
 
 import type { Pool } from 'pg';
 
+import {
+  type AutoThreefold,
+  DEFAULT_PREFERENCES,
+  type Preferences,
+  type TakebackPreference,
+} from '@off-book/protocol';
+
 import type { AccountStore, Created, NewUser, Provider, SignUp, User } from './store.ts';
 
 interface UserRow {
@@ -84,6 +91,25 @@ export class PostgresAccountStore implements AccountStore {
 
   async setEmail(userId: string, email: string | null): Promise<void> {
     await this.#pool.query('update users set email = $2 where id = $1', [userId, email]);
+  }
+
+  async preferences(userId: string): Promise<Preferences> {
+    const { rows } = await this.#pool.query<{ auto_threefold: AutoThreefold; takeback: TakebackPreference }>(
+      'select auto_threefold, takeback from preference where user_id = $1',
+      [userId],
+    );
+    const [row] = rows;
+    return row === undefined
+      ? DEFAULT_PREFERENCES
+      : { autoThreefold: row.auto_threefold, takeback: row.takeback };
+  }
+
+  async setPreferences(userId: string, preferences: Preferences, now: number): Promise<void> {
+    await this.#pool.query(
+      `insert into preference (user_id, auto_threefold, takeback, updated_at) values ($1, $2, $3, $4)
+       on conflict (user_id) do update set auto_threefold = $2, takeback = $3, updated_at = $4`,
+      [userId, preferences.autoThreefold, preferences.takeback, new Date(now)],
+    );
   }
 
   async createSession(session: {
