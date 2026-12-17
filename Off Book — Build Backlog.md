@@ -93,7 +93,7 @@ Plain chess is a milestone, not a product: only the developer plays it, and noth
 
 **Development data**
 
-- [ ] **P2-20 Development seed.** One command loads a few test users and a fixture of starting FENs into the local database, so games can be played locally before any pool is published; once P3-04 publishes pool v1, it loads that too. *Needs P0-04, P2-02.*
+- [x] **P2-20 Development seed.** One command loads a few test users and a fixture of starting FENs into the local database, so games can be played locally before any pool is published; once P3-04 publishes pool v1, it loads that too. *Needs P0-04, P2-02.* Built 17 December 2026, with the fixture as a committed file rather than rows in the database (decided that day): `pnpm db:seed` makes the test users Alice, Bob, Carol and Dave, refusing any database not on this machine, and checks the fixture; the challenge form's Random position button, offered only where the development sign-in is, fills in one of its positions. The fixture is 26 positions from rare opening lines (`db/seed/lines.json`), scored by `pnpm --filter @off-book/client fixture` with Lichess's Stockfish 19 build and the pool's settings: 15 Balanced, 11 Better or Worse. Loading pool v1 joins the seed with P3-04's loader. Checked locally: the seed run twice, and a challenge made from a random position.
 
 ## Phase 3 — Off Book play
 

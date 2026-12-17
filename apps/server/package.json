@@ -8,7 +8,8 @@
     "start": "node src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test \"src/**/*.test.ts\"",
-    "test:postgres": "node --test \"src/**/*.postgres.test.ts\""
+    "test:postgres": "node --test \"src/**/*.postgres.test.ts\"",
+    "seed": "node src/seed.ts"
   },
   "dependencies": {
     "@off-book/protocol": "workspace:*",

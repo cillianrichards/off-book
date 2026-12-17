@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { type ChallengeColour, type ClockSettings, TIME_CONTROL_PRESETS } from '@off-book/protocol';
 
-import { type Account, postJson, signInUrl } from './api.ts';
+import { type Account, getJson, postJson, signInUrl } from './api.ts';
 import { clockLabel, signInProblem } from './labels.ts';
 import { PrivacyNote } from './PrivacyNote.tsx';
 
@@ -25,7 +25,7 @@ export function HomePage({ account }: { readonly account: Account | undefined })
       </section>
     );
   }
-  return <NewChallenge />;
+  return <NewChallenge devSignIn={account.devSignIn} />;
 }
 
 const COLOURS: readonly { readonly colour: ChallengeColour; readonly label: string }[] = [
@@ -34,10 +34,18 @@ const COLOURS: readonly { readonly colour: ChallengeColour; readonly label: stri
   { colour: 'black', label: 'Black' },
 ];
 
-function NewChallenge() {
+/** A fixture position from the development seed (P2-20), as `GET /api/dev/position` gives one. */
+interface SeedPosition {
+  readonly name: string;
+  readonly fen: string;
+  readonly evalCp: number;
+}
+
+function NewChallenge({ devSignIn }: { readonly devSignIn: boolean }) {
   const [clock, setClock] = useState<ClockSettings>({ initialSeconds: 600, incrementSeconds: 0 });
   const [colour, setColour] = useState<ChallengeColour>('random');
   const [fen, setFen] = useState('');
+  const [seeded, setSeeded] = useState<SeedPosition | undefined>(undefined);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
@@ -102,8 +110,39 @@ function NewChallenge() {
 
       <label className="field">
         <span>Starting position (FEN), or leave empty for the standard one</span>
-        <textarea rows={2} value={fen} spellCheck={false} onChange={event => setFen(event.target.value)} />
+        <textarea
+          rows={2}
+          value={fen}
+          spellCheck={false}
+          onChange={event => {
+            setFen(event.target.value);
+            setSeeded(undefined);
+          }}
+        />
       </label>
+      {devSignIn && (
+        // Local stack only: a position from the development seed, until the pool exists (P2-20).
+        <div className="dev-position">
+          <button
+            type="button"
+            className="button"
+            onClick={() =>
+              void getJson<SeedPosition>('/api/dev/position').then(answer => {
+                if (answer.status !== 200 || answer.body === undefined) return;
+                setFen(answer.body.fen);
+                setSeeded(answer.body);
+              })
+            }>
+            Random position
+          </button>
+          {seeded !== undefined && (
+            <span className="muted">
+              {seeded.name}, {seeded.evalCp > 0 ? '+' : ''}
+              {(seeded.evalCp / 100).toFixed(1)}
+            </span>
+          )}
+        </div>
+      )}
 
       {problem !== undefined && <p className="problem">{problem}</p>}
       <button type="button" className="button primary" disabled={busy} onClick={() => void create()}>

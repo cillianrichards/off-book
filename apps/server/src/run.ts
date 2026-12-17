@@ -23,6 +23,7 @@ import {
   sessionAuthenticate,
   SignIn,
 } from './accounts/index.ts';
+import { devPositionRoutes } from './dev-seed.ts';
 import { Bus } from './bus.ts';
 import { challengeRoutes, Challenges, PostgresChallengeStore } from './challenges/index.ts';
 import { type GameEvent, GameService, PostgresGameStore } from './game/index.ts';
@@ -112,6 +113,7 @@ export async function run(options: RunOptions): Promise<void> {
         now: () => realTime.now(),
       }),
       challengeRoutes(challenges, authenticate, publicUrl),
+      devPositionRoutes({ enabled: devSignIn }),
     ],
     handleOf: async userId => (await accounts.userById(userId))?.handle,
     publicUrl,

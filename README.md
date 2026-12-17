@@ -118,12 +118,13 @@ cp .env.example .env     # DATABASE_URL for the local database
 pnpm db:up               # start it and apply every migration
 pnpm db:check            # migrations applied, tables present, versions immutable (needs bash: Git Bash on Windows)
 pnpm db:reset            # wipe it and start again, empty and migrated
+pnpm db:seed             # add the test users Alice, Bob, Carol and Dave (needs DATABASE_URL set; safe to rerun)
 docker compose down      # stop it, keeping its data
 ```
 
 The live server saves games in this database. Start it with `pnpm --filter @off-book/server start` once `DATABASE_URL` is set (the same as in `.env`; Node does not read `.env` itself); it reloads any game left in play, and Ctrl+C stops it cleanly, saving every game first.
 
-Players sign in with Lichess (P2-02). Lichess needs no registration: Off Book names itself by its own address, and Lichess sends players back to `OFF_BOOK_PUBLIC_URL` (the address you open, so `http://localhost:5173` with Vite; deployed, the server works it out). To play both sides on your own, set `OFF_BOOK_DEV_SIGN_IN=1` as well: the home page then offers a sign-in as any test user, with no Lichess involved. The server honours it only when the public address is `localhost`. Sign in as one test user in a normal window and another in a private one, make a challenge link from the home page as the first, and open it as the second.
+Players sign in with Lichess (P2-02). Lichess needs no registration: Off Book names itself by its own address, and Lichess sends players back to `OFF_BOOK_PUBLIC_URL` (the address you open, so `http://localhost:5173` with Vite; deployed, the server works it out). To play both sides on your own, set `OFF_BOOK_DEV_SIGN_IN=1` as well: the home page then offers a sign-in as any test user, with no Lichess involved. The server honours it only when the public address is `localhost`. Sign in as one test user in a normal window and another in a private one, make a challenge link from the home page as the first, and open it as the second. With the development sign-in on, the challenge form also has a **Random position** button, which fills in one of the development seed's starting positions (P2-20): 26 positions from rare opening lines in `db/seed/lines.json`, scored as the pool scores them, in `db/seed/positions.json`. To change them, edit the lines and run `pnpm --filter @off-book/client fixture` (after `pnpm engine`).
 
 The client is a progressive web app built with Vite (P2-14). `pnpm --filter @off-book/client dev` serves it at http://localhost:5173 and passes `/api`, `/auth` and the game WebSocket through to the server on port 8080 (set `OFF_BOOK_SERVER` to point elsewhere); `pnpm --filter @off-book/client build` writes the bundle to `apps/client/dist`, and `preview` serves that. Its tests build the bundle and render the pages, so `pnpm test` covers it with nothing more to install.
 

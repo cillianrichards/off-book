@@ -923,3 +923,11 @@ h1 {
   gap: 0.5rem;
   padding: 0.25rem 0;
 }
+
+/* The development seed's positions (P2-20), on a local stack only. */
+.dev-position {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
