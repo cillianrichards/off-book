@@ -1,11 +1,12 @@
 // The game's actions beneath the moves (P2-21 to P2-25), laid out as lila's: abort before the player has
-// moved, then resign. Resigning asks to be confirmed first, as lila's default preference does.
+// moved, then resign and offer a draw. Resigning asks to be confirmed first, as lila's default preference
+// does; an opponent's draw offer is answered above the buttons.
 
 import { useState } from 'react';
 
 import type { ClientMessage } from '@off-book/protocol';
 
-import { canAbort, canResign } from './controls.ts';
+import { canAbort, canResign, drawState } from './controls.ts';
 import type { Round } from './round.ts';
 
 export function GameControls({
@@ -36,17 +37,41 @@ export function GameControls({
       </div>
     );
   }
+  const draw = drawState(round);
   return (
-    <div className="game-controls" role="group" aria-label="Game actions">
-      {canAbort(round) ? (
-        <button type="button" className="button" onClick={() => send({ t: 'abort' })}>
-          Abort
-        </button>
-      ) : canResign(round) ? (
-        <button type="button" className="button" onClick={() => setConfirming('resign')}>
-          Resign
-        </button>
-      ) : null}
-    </div>
+    <>
+      {draw === 'answer' && (
+        <div className="game-offer" role="group" aria-label="Draw offer">
+          <span>Your opponent offers a draw</span>
+          <button type="button" className="button primary" onClick={() => send({ t: 'draw', yes: true })}>
+            Accept
+          </button>
+          <button type="button" className="button" onClick={() => send({ t: 'draw', yes: false })}>
+            Decline
+          </button>
+        </div>
+      )}
+      <div className="game-controls" role="group" aria-label="Game actions">
+        {canAbort(round) ? (
+          <button type="button" className="button" onClick={() => send({ t: 'abort' })}>
+            Abort
+          </button>
+        ) : canResign(round) ? (
+          <button type="button" className="button" onClick={() => setConfirming('resign')}>
+            Resign
+          </button>
+        ) : null}
+        {(draw === 'offer' || draw === 'offering' || draw === 'recent') && (
+          <button
+            type="button"
+            className="button"
+            disabled={draw !== 'offer'}
+            title={draw === 'recent' ? 'You offered a draw in the last 20 moves' : undefined}
+            onClick={() => send({ t: 'draw', yes: true })}>
+            {draw === 'offering' ? 'Draw offered' : 'Offer draw'}
+          </button>
+        )}
+      </div>
+    </>
   );
 }

@@ -30,6 +30,10 @@ export function parseClientMessage(text: string): ClientMessage | undefined {
       return { t: 'abort' };
     case 'resign':
       return { t: 'resign' };
+    case 'draw': {
+      const { yes } = value as { yes?: unknown };
+      return typeof yes === 'boolean' ? { t: 'draw', yes } : undefined;
+    }
     case 'resync':
       return { t: 'resync' };
     case 'claim': {

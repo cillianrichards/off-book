@@ -135,6 +135,14 @@ export class ChessGame {
     });
   }
 
+  /**
+   * Whether a side can never mate with what it has, by scalachess's rule, wherever its pieces stand: a
+   * player whose opponent cannot may end the game as a draw, as lila's draw button lets them (P2-22).
+   */
+  cannotMate(colour: Colour): boolean {
+    return hasInsufficientMatingMaterial(piecesOf(this.#chess.fen()), colour === 'white' ? 'w' : 'b');
+  }
+
   /** White's material minus Black's, in pawns. */
   get materialImbalance(): number {
     return materialImbalance(piecesOf(this.#chess.fen()));

@@ -159,6 +159,48 @@ describe('resign', () => {
   });
 });
 
+describe('draw offers', () => {
+  test('both players hear of an offer, its lapse when answered with a move, and an agreement', async () => {
+    const { white, black, whiteSays, blackSays } = await table();
+    await whiteSays({ t: 'move', ply: 0, uci: 'e2e4' });
+    await blackSays({ t: 'move', ply: 1, uci: 'e7e5' });
+    white.take();
+    black.take();
+    await whiteSays({ t: 'draw', yes: true });
+    assert.deepEqual(white.take(), [{ t: 'offers', draw: 'white', lastDrawOffer: { white: 2 } }]);
+    assert.deepEqual(black.take(), [{ t: 'offers', draw: 'white', lastDrawOffer: { white: 2 } }]);
+    await whiteSays({ t: 'move', ply: 2, uci: 'g1f3' });
+    assert.deepEqual(black.of('offers'), [], 'the offerer’s own move keeps it');
+    white.take();
+    await blackSays({ t: 'move', ply: 3, uci: 'b8c6' });
+    assert.deepEqual(
+      white.take().map(message => message.t),
+      ['move', 'offers'],
+      'the move first, then the lapse',
+    );
+    assert.deepEqual(white.of('offers'), []);
+    black.take();
+    await blackSays({ t: 'draw', yes: true });
+    await whiteSays({ t: 'draw', yes: true });
+    const [end] = black.of('end');
+    assert.equal(end?.t === 'end' ? `${end.result} ${end.termination}` : '', '1/2-1/2 agreement');
+  });
+
+  test('a declined offer is withdrawn for both; declining nothing is refused', async () => {
+    const { white, black, whiteSays, blackSays } = await table();
+    await whiteSays({ t: 'move', ply: 0, uci: 'e2e4' });
+    await blackSays({ t: 'move', ply: 1, uci: 'e7e5' });
+    await blackSays({ t: 'draw', yes: false });
+    assert.deepEqual(black.of('rejected'), [{ t: 'rejected', reason: 'notAllowed', ply: 2 }]);
+    await whiteSays({ t: 'draw', yes: true });
+    white.take();
+    black.take();
+    await blackSays({ t: 'draw', yes: false });
+    assert.deepEqual(white.take(), [{ t: 'offers', lastDrawOffer: { white: 2 } }]);
+    assert.deepEqual(black.take(), [{ t: 'offers', lastDrawOffer: { white: 2 } }]);
+  });
+});
+
 describe('join', () => {
   test('refuses an unknown game and a stranger', async () => {
     const { service, id } = await table();

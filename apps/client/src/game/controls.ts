@@ -21,3 +21,16 @@ export function canAbort(round: Round): boolean {
 export function canResign(round: Round): boolean {
   return round.game.status === 'started' && round.game.ply >= 2;
 }
+
+/**
+ * The draw button (P2-22): offered once the game can no longer be aborted, as lila's `drawable`. While
+ * the opponent offers, the player answers instead; while the player offers, it waits.
+ */
+export function drawState(round: Round): 'none' | 'offer' | 'offering' | 'answer' | 'recent' {
+  if (!canResign(round)) return 'none';
+  const offer = round.game.drawOffer;
+  if (offer === round.you) return 'offering';
+  if (offer !== undefined) return 'answer';
+  const last = round.game.lastDrawOffer?.[round.you];
+  return last !== undefined && last >= round.game.ply - 20 ? 'recent' : 'offer';
+}

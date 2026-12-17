@@ -304,7 +304,13 @@ export class GameService {
           const { ply, san, uci, fen, clock } = outcome;
           const played: ServerMessage = { t: 'move', ply, san, uci, fen, clock };
           if (outcome.ending !== undefined) this.#finish(entry, outcome.ending, played);
-          else if (game.ply <= 2) {
+          else if (outcome.offersChanged) {
+            // Told after the move, so a player never sees the offer go before the move that withdrew it.
+            this.#broadcast(entry, played);
+            this.#offersChanged(entry);
+            this.#saveSoon(entry);
+            this.#scheduleFlagCheck(entry);
+          } else if (game.ply <= 2) {
             // Each side's first move is a status change (D-01): as lila does, it is saved before either
             // player hears of it, so a first move a player has seen is never lost to a crash.
             void this.#save(entry).then(() => this.#broadcast(entry, played));
@@ -323,6 +329,16 @@ export class GameService {
         else this.#finish(entry, ending);
         break;
       }
+      case 'draw': {
+        if (message.yes) {
+          const answer = game.drawYes(colour, now);
+          if (answer === undefined) socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
+          else if (answer.kind === 'ended') this.#finish(entry, answer.ending);
+          else this.#offersChanged(entry);
+        } else if (game.drawNo(colour)) this.#offersChanged(entry);
+        else socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
+        break;
+      }
       case 'resign': {
         const ending = game.resign(colour, now);
         if (ending === undefined) socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
@@ -330,6 +346,17 @@ export class GameService {
         break;
       }
     }
+  }
+
+  // Both players hear of an offer made, answered or lapsed. Offers are not saved: they live with the game in
+  // memory, and a restart forgets them.
+  #offersChanged(entry: Entry): void {
+    const { drawOffer: draw, lastDrawOffer } = entry.game;
+    this.#broadcast(entry, {
+      t: 'offers',
+      ...(draw === undefined ? {} : { draw }),
+      ...(lastDrawOffer === undefined ? {} : { lastDrawOffer }),
+    });
   }
 
   // Flags are found by the server, not left to the clients (P2-07): a timer fires when the side to move

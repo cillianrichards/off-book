@@ -48,6 +48,10 @@ export interface GameView {
   readonly result?: Result;
   readonly termination?: GameTermination;
   readonly clock: ClockView;
+  /** The player offering a draw, while one is (P2-22). */
+  readonly drawOffer?: Colour;
+  /** The ply of each side's latest draw offer: a player may not offer again within 20 plies, as in lila. */
+  readonly lastDrawOffer?: Partial<Record<Colour, number>>;
 }
 
 export type ClientMessage =
@@ -60,6 +64,8 @@ export type ClientMessage =
   | { readonly t: 'abort' }
   /** Resigns, once the game can no longer be aborted (P2-21). */
   | { readonly t: 'resign' }
+  /** The draw button (P2-22): offers a draw, or accepts the opponent's; `yes: false` declines it. */
+  | { readonly t: 'draw'; readonly yes: boolean }
   /** Asks for the whole game again, as a client does when the plies it was sent skip one (P2-09). */
   | { readonly t: 'resync' }
   /** Claims the game from an opponent who has left it (P2-10). */
@@ -107,6 +113,12 @@ export type ServerMessage =
       readonly result?: Result;
       readonly termination: GameTermination;
       readonly clock: ClockReading;
+    }
+  /** The offers standing now, sent to both players whenever one is made, answered or lapses (P2-22). */
+  | {
+      readonly t: 'offers';
+      readonly draw?: Colour;
+      readonly lastDrawOffer?: Partial<Record<Colour, number>>;
     }
   /** A resent move that was already played: nothing changed. */
   | { readonly t: 'ack'; readonly ply: number }

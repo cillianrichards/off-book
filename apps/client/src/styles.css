@@ -888,3 +888,19 @@ h1 {
   background: #c33;
   color: #fff;
 }
+
+.game-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+  padding: 0.5rem;
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+}
+
+.game-offer span {
+  flex: 1 1 100%;
+  color: var(--text-strong);
+}

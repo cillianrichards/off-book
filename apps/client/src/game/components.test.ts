@@ -79,6 +79,16 @@ describe('the game page’s parts', () => {
       renderToStaticMarkup(createElement(GameControls, { round: state(['e4', 'e5'], 'finished'), send })),
       '',
     );
+    const offered = roundFromState({
+      t: 'state',
+      you: 'white',
+      game: { ...game(), moves: ['e4', 'e5'], ply: 2, drawOffer: 'black' },
+      opponent: { connected: true },
+    });
+    const answering = renderToStaticMarkup(createElement(GameControls, { round: offered, send }));
+    assert.match(answering, /Your opponent offers a draw.*>Accept<.*>Decline</);
+    assert.doesNotMatch(answering, /Offer draw/);
+    assert.match(playing, />Offer draw</);
   });
 
   test('the move list numbers from the FEN and marks the latest move', () => {

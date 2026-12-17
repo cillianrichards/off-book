@@ -61,6 +61,8 @@ export type MoveOutcome =
       readonly fen: string;
       readonly clock: ClockReading;
       readonly ending?: Ending;
+      /** Whether the move withdrew an offer: the opponent's draw offer lapses when they are answered with a move. */
+      readonly offersChanged: boolean;
     }
   /**
    * The mover's time had run out before the move arrived: it is not played, and the game is over on
@@ -95,6 +97,10 @@ export class LiveGame {
   #ending: Ending | undefined;
   #lastMoveAt: number | undefined;
   #finishedAt: number | undefined;
+  // The player offering a draw now, and the plies at which each side has offered one (P2-22). Held in
+  // memory only: an offer does not outlive a restart.
+  #drawOffer: Colour | undefined;
+  readonly #drawOffers: Record<Colour, number[]> = { white: [], black: [] };
 
   private constructor(
     id: string,
@@ -292,8 +298,19 @@ export class LiveGame {
     this.#clockHistory[colour].push(this.#clock.remaining[colour]);
     this.#lastMoveAt = now;
 
+    // A draw offer lapses when the player it was made to moves instead of answering it, as on Lichess.
+    const offersChanged = this.#drawOffer !== undefined && this.#drawOffer !== colour;
+    if (offersChanged) this.#drawOffer = undefined;
+
     const ply = this.ply - 1;
-    const moved = { kind: 'moved', ply, san: played.san, uci: played.uci, fen: this.#chess.fen } as const;
+    const moved = {
+      kind: 'moved',
+      ply,
+      san: played.san,
+      uci: played.uci,
+      fen: this.#chess.fen,
+      offersChanged,
+    } as const;
     if (outcome === undefined) return { ...moved, clock: this.clockAt(now) };
     const result: Result =
       outcome.termination !== 'checkmate' ? '1/2-1/2' : outcome.winner === 'white' ? '1-0' : '0-1';
@@ -320,6 +337,55 @@ export class LiveGame {
     if (this.#ending !== undefined || this.abortable) return undefined;
     const result: Result = colour === 'white' ? '0-1' : '1-0';
     return this.#end({ status: 'finished', result, termination: 'resign' }, now);
+  }
+
+  /** The player offering a draw, if one is. */
+  get drawOffer(): Colour | undefined {
+    return this.#ending === undefined ? this.#drawOffer : undefined;
+  }
+
+  /** Whether a draw may be offered or agreed, as lila's `drawable`: once the game can no longer be aborted. */
+  get drawable(): boolean {
+    return this.#ending === undefined && !this.abortable;
+  }
+
+  /**
+   * A player's draw button, as lila's Drawer answers it (P2-22): it accepts the opponent's offer if there
+   * is one; otherwise it ends the game as a draw if the opponent can never mate, so the player cannot
+   * lose; otherwise it makes an offer, unless the player made one in the last 20 plies.
+   */
+  drawYes(colour: Colour, now: number): { kind: 'ended'; ending: Ending } | { kind: 'offered' } | undefined {
+    if (!this.drawable) return undefined;
+    const draw = (termination: GameTermination) => ({
+      kind: 'ended' as const,
+      ending: this.#end({ status: 'finished', result: '1/2-1/2', termination }, now),
+    });
+    if (this.#drawOffer === other(colour)) return draw('agreement');
+    if (this.#drawOffer === colour || this.offeredDrawRecently(colour)) return undefined;
+    if (this.#chess.cannotMate(other(colour))) return draw('insufficientMaterialClaim');
+    this.#drawOffer = colour;
+    this.#drawOffers[colour].push(this.ply);
+    return { kind: 'offered' };
+  }
+
+  /** Declines the opponent's draw offer; false if there is none to decline. */
+  drawNo(colour: Colour): boolean {
+    if (this.#ending !== undefined || this.#drawOffer !== other(colour)) return false;
+    this.#drawOffer = undefined;
+    return true;
+  }
+
+  /** The ply of each side's latest draw offer, for the clients to grey out the button as lila does. */
+  get lastDrawOffer(): Partial<Record<Colour, number>> | undefined {
+    const white = this.#drawOffers.white.at(-1);
+    const black = this.#drawOffers.black.at(-1);
+    if (white === undefined && black === undefined) return undefined;
+    return { ...(white === undefined ? {} : { white }), ...(black === undefined ? {} : { black }) };
+  }
+
+  /** Whether a player has offered a draw in the last 20 plies, which stops them offering again, as in lila. */
+  offeredDrawRecently(colour: Colour): boolean {
+    return this.#drawOffers[colour].some(ply => ply >= this.ply - 20);
   }
 
   /**
@@ -374,6 +440,8 @@ export class LiveGame {
       status: this.status,
       ...(this.#ending?.status === 'finished' ? { result: this.#ending.result } : {}),
       ...(this.#ending === undefined ? {} : { termination: this.#ending.termination }),
+      ...(this.drawOffer === undefined ? {} : { drawOffer: this.drawOffer }),
+      ...(this.lastDrawOffer === undefined ? {} : { lastDrawOffer: this.lastDrawOffer }),
       clock: { ...this.clock, ...this.clockAt(now) },
     };
   }
@@ -388,6 +456,10 @@ export class LiveGame {
     this.#finishedAt = now;
     return ending;
   }
+}
+
+function other(colour: Colour): Colour {
+  return colour === 'white' ? 'black' : 'white';
 }
 
 function endingOf(record: GameRecord): Ending | undefined {

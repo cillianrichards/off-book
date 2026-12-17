@@ -247,3 +247,14 @@ describe('ChessGame.replay', () => {
     );
   });
 });
+
+test('knows when a side can never mate, whatever the position', () => {
+  const kingAndKnight = ChessGame.fromFen('4k3/8/8/8/8/8/8/3NK2R w K - 0 1');
+  assert.ok(kingAndKnight.ok);
+  assert.equal(kingAndKnight.game.cannotMate('black'), true, 'a bare king');
+  assert.equal(kingAndKnight.game.cannotMate('white'), false, 'a rook');
+  const pawn = ChessGame.fromFen('4k3/4p3/8/8/8/8/8/4K3 w - - 0 1');
+  assert.ok(pawn.ok);
+  assert.equal(pawn.game.cannotMate('white'), true, 'a bare king, though the game goes on');
+  assert.equal(pawn.game.cannotMate('black'), false, 'a pawn may yet queen');
+});

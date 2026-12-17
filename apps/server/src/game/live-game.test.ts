@@ -69,6 +69,7 @@ describe('move (P2-06)', () => {
       san: 'e4',
       uci: 'e2e4',
       fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+      offersChanged: false,
       clock: { white: 60_000, black: 60_000, running: false },
     });
     assert.equal(game.ply, 1);
@@ -131,6 +132,7 @@ describe('move (P2-06)', () => {
       san: 'Qh4#',
       uci: 'd8h4',
       fen: 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3',
+      offersChanged: false,
       clock: { white: 60_000, black: 60_000, running: false },
       ending: { status: 'finished', result: '0-1', termination: 'checkmate' },
     });
@@ -179,6 +181,76 @@ describe('resign', () => {
       termination: 'resign',
     });
     assert.equal(other.toRecord().termination, 'resign');
+  });
+});
+
+describe('draw offers', () => {
+  test('may be made once the game can no longer be aborted, and accepted by the opponent', () => {
+    const game = newGame();
+    play(game, ['e2e4']);
+    assert.equal(game.drawYes('white', NOW), undefined, 'still abortable');
+    play(game, ['e7e5']);
+    assert.deepEqual(game.drawYes('white', NOW), { kind: 'offered' });
+    assert.equal(game.drawOffer, 'white');
+    assert.equal(game.view(NOW).drawOffer, 'white');
+    assert.deepEqual(game.view(NOW).lastDrawOffer, { white: 2 });
+    assert.equal(game.drawYes('white', NOW), undefined, 'already offering');
+    assert.deepEqual(game.drawYes('black', NOW), {
+      kind: 'ended',
+      ending: { status: 'finished', result: '1/2-1/2', termination: 'agreement' },
+    });
+    assert.equal(game.drawOffer, undefined);
+  });
+
+  test('may be declined, and lapse when the player offered it moves instead', () => {
+    const game = newGame();
+    play(game, ['e2e4', 'e7e5']);
+    game.drawYes('white', NOW);
+    assert.equal(game.drawNo('white'), false, 'a player does not decline their own offer');
+    assert.equal(game.drawNo('black'), true);
+    assert.equal(game.drawOffer, undefined);
+    assert.equal(game.drawNo('black'), false, 'nothing left to decline');
+
+    const lapsing = newGame();
+    play(lapsing, ['e2e4', 'e7e5']);
+    lapsing.drawYes('white', NOW);
+    // The offerer's own move keeps it standing, as on Lichess: offer, then move.
+    const own = play(lapsing, ['g1f3']);
+    assert.equal(own[0]?.kind === 'moved' && own[0].offersChanged, false);
+    assert.equal(lapsing.drawOffer, 'white');
+    const answered = play(lapsing, ['b8c6']);
+    assert.equal(answered[0]?.kind === 'moved' && answered[0].offersChanged, true);
+    assert.equal(lapsing.drawOffer, undefined);
+  });
+
+  test('a player may not offer again within 20 plies of their last offer, as in lila', () => {
+    const game = newGame();
+    play(game, ['e2e4', 'e7e5']);
+    game.drawYes('white', NOW);
+    game.drawNo('black');
+    assert.equal(game.drawYes('white', NOW), undefined);
+    assert.ok(game.offeredDrawRecently('white'));
+    // Twenty plies of pawn moves, none repeating a position.
+    play(game, ['a2a3', 'a7a6', 'b2b3', 'b7b6', 'c2c3', 'c7c6', 'd2d3', 'd7d6', 'f2f3', 'f7f6']);
+    play(game, ['g2g3', 'g7g6', 'h2h3', 'h7h6', 'a3a4', 'a6a5', 'b3b4', 'b6b5', 'c3c4', 'c6c5']);
+    assert.equal(game.ply, 22);
+    assert.ok(game.offeredDrawRecently('white'), 'offered at ply 2, which is within 20 of ply 22');
+    play(game, ['b1c3']);
+    assert.equal(game.offeredDrawRecently('white'), false);
+    assert.equal(game.drawYes('black', NOW)?.kind, 'offered', 'Black never offered');
+  });
+
+  test('a player whose opponent can never mate ends the game as a draw, as lila’s draw button does', () => {
+    // Black has only a king and a pawn; White, with a rook, can still lose to nothing.
+    const game = newGame('4k3/4p3/8/8/8/8/8/R3K3 w - - 0 1');
+    play(game, ['a1a2', 'e8d8']);
+    assert.equal(game.drawYes('black', NOW)?.kind, 'offered', 'White can still mate');
+    const bare = newGame('4k3/4p3/8/8/8/8/8/4K3 w - - 0 1');
+    play(bare, ['e1d1', 'e8d8']);
+    assert.deepEqual(bare.drawYes('black', NOW), {
+      kind: 'ended',
+      ending: { status: 'finished', result: '1/2-1/2', termination: 'insufficientMaterialClaim' },
+    });
   });
 });
 

@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import { STANDARD_FEN } from '@off-book/rules';
 import type { GameView } from '@off-book/protocol';
 
-import { canAbort, canResign, movesBy } from './controls.ts';
-import { roundFromState } from './round.ts';
+import { canAbort, canResign, drawState, movesBy } from './controls.ts';
+import { applyMessage, roundFromState } from './round.ts';
 
 const BLACK_FIRST = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const CLOCK = { initialSeconds: 600, incrementSeconds: 0, white: 60_000, black: 60_000, running: false };
@@ -50,4 +50,23 @@ test('abort until the player has moved, then resign once both have, as lila', ()
   assert.ok(canResign(round(2)));
   assert.equal(canAbort(round(2, 'black')), false);
   assert.equal(canResign(round(2, 'white', STANDARD_FEN, 'finished')), false);
+});
+
+test('the draw button offers, waits while the player offers, and answers the opponent’s offer', () => {
+  assert.equal(drawState(round(1)), 'none', 'still abortable');
+  const playing = round(2, 'white');
+  assert.equal(drawState(playing), 'offer');
+  const offering = applyMessage(playing, { t: 'offers', draw: 'white' }).round;
+  assert.equal(offering.game.drawOffer, 'white');
+  assert.equal(drawState(offering), 'offering');
+  assert.equal(drawState({ ...offering, you: 'black' }), 'answer');
+  const withdrawn = applyMessage(offering, { t: 'offers' }).round;
+  assert.equal('drawOffer' in withdrawn.game, false);
+  assert.equal(drawState(withdrawn), 'offer');
+  // Declined after an offer at ply 2: no new offer until ply 23, as in lila.
+  const declined = applyMessage(offering, { t: 'offers', lastDrawOffer: { white: 2 } }).round;
+  assert.equal(drawState(declined), 'recent');
+  assert.equal(drawState({ ...declined, you: 'black' }), 'offer');
+  assert.equal(drawState({ ...declined, game: { ...declined.game, ply: 22 } }), 'recent');
+  assert.equal(drawState({ ...declined, game: { ...declined.game, ply: 23 } }), 'offer');
 });
