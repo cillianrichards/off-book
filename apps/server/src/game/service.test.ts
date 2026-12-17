@@ -143,6 +143,22 @@ describe('abort', () => {
   });
 });
 
+describe('resign', () => {
+  test('ends the game for both once each side has moved; before that it is refused', async () => {
+    const { white, black, whiteSays, blackSays } = await table();
+    await whiteSays({ t: 'resign' });
+    assert.deepEqual(white.take(), [{ t: 'rejected', reason: 'notAllowed', ply: 0 }]);
+    await whiteSays({ t: 'move', ply: 0, uci: 'e2e4' });
+    await blackSays({ t: 'move', ply: 1, uci: 'e7e5' });
+    white.take();
+    black.take();
+    await blackSays({ t: 'resign' });
+    const [end] = white.of('end');
+    assert.equal(end?.t === 'end' ? `${end.result} ${end.termination}` : '', '1-0 resign');
+    assert.deepEqual(black.of('end'), [end]);
+  });
+});
+
 describe('join', () => {
   test('refuses an unknown game and a stranger', async () => {
     const { service, id } = await table();

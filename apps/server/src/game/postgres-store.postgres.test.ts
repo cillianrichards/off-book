@@ -36,6 +36,27 @@ describe('PostgresGameStore', { skip }, () => {
     storeContract(() => store, made);
   });
 
+  test('saves each ending a player can choose (P2-21 to P2-23)', async () => {
+    const endings = [
+      ['0-1', 'resign'],
+      ['1/2-1/2', 'agreement'],
+      ['1/2-1/2', 'threefoldRepetition'],
+      ['1/2-1/2', 'insufficientMaterialClaim'],
+    ] as const;
+    for (const [result, termination] of endings) {
+      const record = sampleRecord({
+        status: 'finished',
+        result,
+        termination,
+        finishedAt: 1,
+        clockRunningSince: null,
+      });
+      made.add(record.id);
+      await store.insert(record);
+      assert.equal((await store.load(record.id))?.termination, termination);
+    }
+  });
+
   describe('the game table refuses a row that contradicts itself', () => {
     const refused = async (overrides: Parameters<typeof sampleRecord>[0]) => {
       const record = sampleRecord(overrides);

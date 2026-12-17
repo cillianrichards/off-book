@@ -6,8 +6,20 @@ import type { Colour, Termination } from '@off-book/rules';
 
 export type GameStatus = 'started' | 'finished' | 'aborted';
 export type Result = '1-0' | '0-1' | '1/2-1/2';
-/** How a game ended: by the rules (P2-03), on time, by abandonment, or aborted before it began. */
-export type GameTermination = Termination | 'flag' | 'abandonment' | 'aborted';
+/**
+ * How a game ended: by the rules (P2-03), on time, by abandonment, aborted before it began, or by the
+ * players' choice: a resignation (P2-21), a draw agreed (P2-22) or claimed for threefold repetition
+ * (P2-23), or claimed by a player who cannot lose, as lila's draw button allows (P2-22).
+ */
+export type GameTermination =
+  | Termination
+  | 'flag'
+  | 'abandonment'
+  | 'aborted'
+  | 'resign'
+  | 'agreement'
+  | 'threefoldRepetition'
+  | 'insufficientMaterialClaim';
 
 export interface ClockSettings {
   readonly initialSeconds: number;
@@ -46,6 +58,8 @@ export type ClientMessage =
    */
   | { readonly t: 'move'; readonly ply: number; readonly uci: string; readonly lag?: number }
   | { readonly t: 'abort' }
+  /** Resigns, once the game can no longer be aborted (P2-21). */
+  | { readonly t: 'resign' }
   /** Asks for the whole game again, as a client does when the plies it was sent skip one (P2-09). */
   | { readonly t: 'resync' }
   /** Claims the game from an opponent who has left it (P2-10). */

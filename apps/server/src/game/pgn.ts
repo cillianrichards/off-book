@@ -80,6 +80,10 @@ const TERMINATION_TAGS: Readonly<Record<GameTermination, string>> = {
   flag: 'Time forfeit',
   abandonment: 'Abandoned',
   aborted: 'Unterminated',
+  resign: 'Normal',
+  agreement: 'Normal',
+  threefoldRepetition: 'Normal',
+  insufficientMaterialClaim: 'Normal',
 };
 
 function terminationTag(status: GameRecord['status'], termination: GameTermination | null): string {

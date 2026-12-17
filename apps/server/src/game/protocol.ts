@@ -28,6 +28,8 @@ export function parseClientMessage(text: string): ClientMessage | undefined {
       return { t: 'ping' };
     case 'abort':
       return { t: 'abort' };
+    case 'resign':
+      return { t: 'resign' };
     case 'resync':
       return { t: 'resync' };
     case 'claim': {

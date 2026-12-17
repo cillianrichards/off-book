@@ -323,6 +323,12 @@ export class GameService {
         else this.#finish(entry, ending);
         break;
       }
+      case 'resign': {
+        const ending = game.resign(colour, now);
+        if (ending === undefined) socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
+        else this.#finish(entry, ending);
+        break;
+      }
     }
   }
 

@@ -6,6 +6,7 @@ import { parseClientMessage } from './protocol.ts';
 test('reads each kind of client message', () => {
   assert.deepEqual(parseClientMessage('{"t":"ping"}'), { t: 'ping' });
   assert.deepEqual(parseClientMessage('{"t":"abort"}'), { t: 'abort' });
+  assert.deepEqual(parseClientMessage('{"t":"resign"}'), { t: 'resign' });
   assert.deepEqual(parseClientMessage('{"t":"resync"}'), { t: 'resync' });
   assert.deepEqual(parseClientMessage('{"t":"claim","outcome":"win"}'), { t: 'claim', outcome: 'win' });
   assert.deepEqual(parseClientMessage('{"t":"claim","outcome":"draw"}'), { t: 'claim', outcome: 'draw' });
@@ -36,7 +37,6 @@ test('refuses anything that is not a client message', () => {
     '[]',
     '"move"',
     '{}',
-    '{"t":"resign"}',
     '{"t":"move","uci":"e2e4"}',
     '{"t":"move","ply":-1,"uci":"e2e4"}',
     '{"t":"move","ply":1.5,"uci":"e2e4"}',

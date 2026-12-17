@@ -24,6 +24,7 @@ import {
   stepForKey,
   viewedPly,
 } from './history.ts';
+import { GameControls } from './GameControls.tsx';
 import { HistoryControls, YourMove } from './HistoryControls.tsx';
 import { type ClockAnchor, runningSide } from './clock.ts';
 import { Clock } from './Clock.tsx';
@@ -252,6 +253,7 @@ export function GamePage({ id }: { readonly id: string }) {
           live={round.game.status === 'started'}
           onStep={which => showHistory(step(history, round, which))}
         />
+        <GameControls round={round} send={message => connection.current?.send(message)} />
         {status === 'reconnecting' && <p className="muted">Reconnecting…</p>}
       </aside>
     </div>

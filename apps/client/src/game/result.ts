@@ -35,6 +35,14 @@ function reasonFor(termination: GameTermination | undefined, winner: Colour | un
     case 'abandonment':
       // The side that left is the one that did not win; a claimed draw names nobody.
       return winner === undefined ? 'Opponent left the game' : `${name(other(winner))} left the game`;
+    case 'resign':
+      return winner === undefined ? 'Resignation' : `${name(other(winner))} resigned`;
+    case 'agreement':
+      return 'Draw by mutual agreement';
+    case 'threefoldRepetition':
+      return 'Threefold repetition';
+    case 'insufficientMaterialClaim':
+      return 'Draw claimed: no way to lose';
     case 'aborted':
     case undefined:
       break;

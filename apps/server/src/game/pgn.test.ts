@@ -101,6 +101,14 @@ test('gives the result and lila’s Termination for each ending', () => {
     [{ status: 'finished', result: '1/2-1/2', termination: 'flag' }, '1/2-1/2', 'Time forfeit'],
     [{ status: 'finished', result: '1-0', termination: 'abandonment' }, '1-0', 'Abandoned'],
     [{ status: 'aborted', termination: 'aborted' }, '*', 'Unterminated'],
+    [{ status: 'finished', result: '0-1', termination: 'resign' }, '0-1', 'Normal'],
+    [{ status: 'finished', result: '1/2-1/2', termination: 'agreement' }, '1/2-1/2', 'Normal'],
+    [{ status: 'finished', result: '1/2-1/2', termination: 'threefoldRepetition' }, '1/2-1/2', 'Normal'],
+    [
+      { status: 'finished', result: '1/2-1/2', termination: 'insufficientMaterialClaim' },
+      '1/2-1/2',
+      'Normal',
+    ],
   ];
   for (const [overrides, result, termination] of cases) {
     const pgn = gamePgn(record(overrides), { names });

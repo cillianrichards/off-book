@@ -869,3 +869,22 @@ h1 {
 .analysis .game-side .button-row {
   margin-top: 0.75rem;
 }
+
+/* The game's actions (P2-21 to P2-25), under the moves, as lila places them. */
+.game-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
+.game-controls.confirming span {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.button.danger {
+  background: #c33;
+  color: #fff;
+}

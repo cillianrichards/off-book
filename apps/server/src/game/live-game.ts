@@ -307,6 +307,21 @@ export class LiveGame {
     return this.#end({ status: 'aborted', termination: 'aborted' }, now);
   }
 
+  /** Whether the game can still be aborted, as lila's `abortable`: until both sides have moved. */
+  get abortable(): boolean {
+    return this.#ending === undefined && this.ply < 2;
+  }
+
+  /**
+   * Resigns for a player, which lila allows once the game can no longer be aborted (P2-21); until then
+   * the player aborts instead. The opponent wins.
+   */
+  resign(colour: Colour, now: number): Ending | undefined {
+    if (this.#ending !== undefined || this.abortable) return undefined;
+    const result: Result = colour === 'white' ? '0-1' : '1-0';
+    return this.#end({ status: 'finished', result, termination: 'resign' }, now);
+  }
+
   /**
    * How long a player must have been disconnected before their opponent may claim the game (P2-10), as
    * lila's round actor decides: 30 seconds, times 1 for bullet, 2 for blitz, 4 for rapid (10+0 included)

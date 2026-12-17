@@ -155,6 +155,33 @@ describe('move (P2-06)', () => {
   });
 });
 
+describe('resign', () => {
+  test('is refused while the game can still be aborted, as in lila', () => {
+    const game = newGame();
+    assert.ok(game.abortable);
+    assert.equal(game.resign('white', NOW), undefined);
+    play(game, ['e2e4']);
+    assert.equal(game.resign('black', NOW), undefined);
+    assert.equal(game.status, 'started');
+  });
+
+  test('once both sides have moved, resigning gives the opponent the game', () => {
+    const game = newGame();
+    play(game, ['e2e4', 'e7e5']);
+    assert.equal(game.abortable, false);
+    assert.deepEqual(game.resign('white', NOW), { status: 'finished', result: '0-1', termination: 'resign' });
+    assert.equal(game.resign('black', NOW), undefined, 'the game is already over');
+    const other = newGame();
+    play(other, ['e2e4', 'e7e5']);
+    assert.deepEqual(other.resign('black', NOW), {
+      status: 'finished',
+      result: '1-0',
+      termination: 'resign',
+    });
+    assert.equal(other.toRecord().termination, 'resign');
+  });
+});
+
 describe('abort', () => {
   test('either player may abort before anyone has moved', () => {
     assert.deepEqual(newGame().abort('white', NOW), { status: 'aborted', termination: 'aborted' });

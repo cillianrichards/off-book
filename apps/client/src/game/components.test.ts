@@ -19,12 +19,26 @@ import { playMove, positionOf, roundFromState } from './round.ts';
 const root = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 const BLACK_TO_MOVE = 'r1bqkb1r/pp1n1ppp/2p1pn2/3p2B1/2PP4/2N1PN2/PP3PPP/R2QKB1R b KQkq - 1 6';
 
+const game = (overrides: Partial<GameView> = {}): GameView => ({
+  id: 'abcd1234',
+  players: { white: 'alice', black: 'bob' },
+  initialFen: STANDARD_FEN,
+  fen: STANDARD_FEN,
+  moves: [],
+  ply: 0,
+  turn: 'white',
+  status: 'started',
+  clock: { initialSeconds: 600, incrementSeconds: 0, white: 60_000, black: 60_000, running: false },
+  ...overrides,
+});
+
 describe('the game page’s parts', () => {
   let vite: ViteDevServer;
   let MoveList: typeof import('./MoveList.tsx').MoveList;
   let Promotion: typeof import('./Promotion.tsx').Promotion;
   let Clock: typeof import('./Clock.tsx').Clock;
   let Result: typeof import('./Result.tsx').Result;
+  let GameControls: typeof import('./GameControls.tsx').GameControls;
   let HistoryControls: typeof import('./HistoryControls.tsx').HistoryControls;
   let YourMove: typeof import('./HistoryControls.tsx').YourMove;
 
@@ -36,6 +50,9 @@ describe('the game page’s parts', () => {
     )) as typeof import('./Promotion.tsx'));
     ({ Clock } = (await vite.ssrLoadModule('/src/game/Clock.tsx')) as typeof import('./Clock.tsx'));
     ({ Result } = (await vite.ssrLoadModule('/src/game/Result.tsx')) as typeof import('./Result.tsx'));
+    ({ GameControls } = (await vite.ssrLoadModule(
+      '/src/game/GameControls.tsx',
+    )) as typeof import('./GameControls.tsx'));
     ({ HistoryControls, YourMove } = (await vite.ssrLoadModule(
       '/src/game/HistoryControls.tsx',
     )) as typeof import('./HistoryControls.tsx'));
@@ -43,6 +60,25 @@ describe('the game page’s parts', () => {
 
   after(async () => {
     await vite.close();
+  });
+
+  test('the controls offer abort before the player has moved, then resign', () => {
+    const state = (moves: string[], status: 'started' | 'finished' = 'started') =>
+      roundFromState({
+        t: 'state',
+        you: 'white',
+        game: { ...game(), moves, ply: moves.length, status },
+        opponent: { connected: true },
+      });
+    const send = () => {};
+    assert.match(renderToStaticMarkup(createElement(GameControls, { round: state([]), send })), />Abort</);
+    const playing = renderToStaticMarkup(createElement(GameControls, { round: state(['e4', 'e5']), send }));
+    assert.match(playing, />Resign</);
+    assert.doesNotMatch(playing, /Abort/);
+    assert.equal(
+      renderToStaticMarkup(createElement(GameControls, { round: state(['e4', 'e5'], 'finished'), send })),
+      '',
+    );
   });
 
   test('the move list numbers from the FEN and marks the latest move', () => {
@@ -181,18 +217,6 @@ describe('the game page’s parts', () => {
 });
 
 describe('the board’s configuration', () => {
-  const game = (overrides: Partial<GameView> = {}): GameView => ({
-    id: 'abcd1234',
-    players: { white: 'alice', black: 'bob' },
-    initialFen: STANDARD_FEN,
-    fen: STANDARD_FEN,
-    moves: [],
-    ply: 0,
-    turn: 'white',
-    status: 'started',
-    clock: { initialSeconds: 600, incrementSeconds: 0, white: 60_000, black: 60_000, running: false },
-    ...overrides,
-  });
   const configFor = (round: ReturnType<typeof roundFromState>) => boardConfig(round, positionOf(round));
 
   test('faces the player, and lets them move only their own pieces', () => {

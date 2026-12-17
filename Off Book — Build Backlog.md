@@ -71,7 +71,7 @@ Plain chess is a milestone, not a product: only the developer plays it, and noth
 
 **Game actions** (added 27 November 2026, following lila's round)
 
-- [ ] **P2-21 Resign.** Either player may resign once the game can no longer be aborted, as in lila; until then the control is abort.
+- [x] **P2-21 Resign.** Either player may resign once the game can no longer be aborted, as in lila; until then the control is abort. Built 17 December 2026: Abort while the player has not moved, Resign once both have, confirmed first as lila's default preference asks; the game ends `resign`, which PGN tags `Normal`, as lila does. A new migration lets the game table hold this and the endings P2-22 and P2-23 add. Checked in two browsers.
 - [ ] **P2-22 Draw offers.** Offer, accept and decline. An offer lapses when its receiver moves, repeated offers are limited as lila limits them, and an offer standing when its maker plays a threefold repetition becomes a claim, as on Lichess.
 - [ ] **P2-23 Threefold claims.** On the player's turn after a threefold repetition, a control claims the draw for the position on the board. A preference claims it automatically, with lila's choices: always, with under 30 seconds left, or never. Fivefold repetition already ends the game (P2-03).
 - [ ] **P2-24 More time.** Either player may give the opponent 15 seconds, as lila's "give more time" does.
