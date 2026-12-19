@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { Chessground } from '@lichess-org/chessground';
 import type { Api } from '@lichess-org/chessground/api';
 import type { Config } from '@lichess-org/chessground/config';
+import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key, MoveMetadata } from '@lichess-org/chessground/types';
 
 export interface BoardProps {
@@ -17,9 +18,11 @@ export interface BoardProps {
   readonly onMove: (from: Key, to: Key, metadata: MoveMetadata) => void;
   readonly onReady?: (api: Api) => void;
   readonly overlay?: React.ReactNode;
+  /** Arrows and circles the page draws, such as the analysis board's best moves (P2-28). */
+  readonly autoShapes?: readonly DrawShape[];
 }
 
-export function Board({ config, onMove, onReady, overlay }: BoardProps) {
+export function Board({ config, onMove, onReady, overlay, autoShapes }: BoardProps) {
   const element = useRef<HTMLDivElement>(null);
   const [container, setContainer] = useState<Element | null>(null);
   const api = useRef<Api | undefined>(undefined);
@@ -52,6 +55,11 @@ export function Board({ config, onMove, onReady, overlay }: BoardProps) {
   useEffect(() => {
     api.current?.set(config);
   }, [config]);
+
+  // Set apart from the configuration, so a stream of engine updates redraws only the arrows, not the board.
+  useEffect(() => {
+    api.current?.setAutoShapes([...(autoShapes ?? [])]);
+  }, [autoShapes]);
 
   return (
     <div className="board">

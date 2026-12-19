@@ -19,6 +19,7 @@ import { Promotion } from '../game/Promotion.tsx';
 import { resultOf } from '../game/result.ts';
 import { usePlayers } from '../players.ts';
 import type { Judgement, Score } from './advice.ts';
+import { bestMoveShapes } from './arrows.ts';
 import { Ceval, EvalBar } from './Ceval.tsx';
 import {
   defaultThreads,
@@ -256,6 +257,15 @@ function Analysis({ game, you }: { readonly game: GameView; readonly you: Colour
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // The engine's best moves as arrows (P2-28), for the position on the board only.
+  const shapes = useMemo(
+    () =>
+      enabled && over === undefined && graph.state !== 'running' && evaluation?.fen === node.fen
+        ? bestMoveShapes(evaluation)
+        : [],
+    [enabled, over, graph.state, evaluation, node.fen],
+  );
+
   const config = useMemo<Config>(
     () => ({
       fen: node.fen,
@@ -291,6 +301,7 @@ function Analysis({ game, you }: { readonly game: GameView; readonly you: Colour
           {enabled && <EvalBar score={score} orientation={orientation} />}
           <Board
             config={config}
+            autoShapes={shapes}
             onMove={onMove}
             overlay={
               promoting !== undefined && (
