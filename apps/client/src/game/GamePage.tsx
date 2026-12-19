@@ -26,6 +26,8 @@ import {
 } from './history.ts';
 import { GameControls } from './GameControls.tsx';
 import { HistoryControls, YourMove } from './HistoryControls.tsx';
+import { MaterialDiff } from './Material.tsx';
+import { materialOf } from './material.ts';
 import { type ClockAnchor, runningSide } from './clock.ts';
 import { Clock } from './Clock.tsx';
 import { boardConfig } from './board-config.ts';
@@ -192,6 +194,8 @@ export function GamePage({ id }: { readonly id: string }) {
   const opponent: Colour = round.you === 'white' ? 'black' : 'white';
   const { clock } = round.game;
   const result = resultOf(round.game, round.you);
+  // For the position on the board, so it follows the player stepping back, as lila's does.
+  const material = materialOf(position.fen);
   const liveMoves = positionOf(round).moves;
   const running = runningSide(clock, round.game.turn, round.game.status === 'started');
   const clockOf = (colour: Colour) => (
@@ -211,6 +215,7 @@ export function GamePage({ id }: { readonly id: string }) {
           colour={opponent}
           connected={round.opponent.connected}
           clock={clockOf(opponent)}
+          material={<MaterialDiff material={material} colour={opponent} />}
         />
         <Board
           config={config}
@@ -241,6 +246,7 @@ export function GamePage({ id }: { readonly id: string }) {
           colour={round.you}
           connected={status === 'open'}
           clock={clockOf(round.you)}
+          material={<MaterialDiff material={material} colour={round.you} />}
         />
       </div>
       <aside className="game-side">
@@ -270,11 +276,13 @@ function Player({
   colour,
   connected,
   clock,
+  material,
 }: {
   name: string;
   colour: Colour;
   connected: boolean;
   clock: React.ReactNode;
+  material: React.ReactNode;
 }) {
   return (
     <div className="player">
@@ -284,6 +292,7 @@ function Player({
       />
       <span className="player-name">{name}</span>
       <span className="muted">{colour}</span>
+      {material}
       {clock}
     </div>
   );

@@ -655,11 +655,9 @@ h1 {
 }
 
 .ceval-info {
-  overflow: hidden;
   color: var(--muted);
   font-size: 0.85rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
 }
 
 .ceval-lines {
@@ -930,4 +928,19 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* The material difference (P2-29), after each player's name, as lila shows it. */
+.material {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.05rem;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.material-score {
+  margin-left: 0.25rem;
+  font-size: 0.85rem;
 }

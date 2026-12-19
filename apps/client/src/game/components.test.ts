@@ -39,6 +39,7 @@ describe('the game page’s parts', () => {
   let Clock: typeof import('./Clock.tsx').Clock;
   let Result: typeof import('./Result.tsx').Result;
   let GameControls: typeof import('./GameControls.tsx').GameControls;
+  let MaterialDiff: typeof import('./Material.tsx').MaterialDiff;
   let HistoryControls: typeof import('./HistoryControls.tsx').HistoryControls;
   let YourMove: typeof import('./HistoryControls.tsx').YourMove;
 
@@ -53,6 +54,9 @@ describe('the game page’s parts', () => {
     ({ GameControls } = (await vite.ssrLoadModule(
       '/src/game/GameControls.tsx',
     )) as typeof import('./GameControls.tsx'));
+    ({ MaterialDiff } = (await vite.ssrLoadModule(
+      '/src/game/Material.tsx',
+    )) as typeof import('./Material.tsx'));
     ({ HistoryControls, YourMove } = (await vite.ssrLoadModule(
       '/src/game/HistoryControls.tsx',
     )) as typeof import('./HistoryControls.tsx'));
@@ -60,6 +64,17 @@ describe('the game page’s parts', () => {
 
   after(async () => {
     await vite.close();
+  });
+
+  test('each side shows its extra pieces, and the side ahead its score, as lila', () => {
+    const material = { extra: { white: ['bishop' as const], black: ['pawn' as const] }, score: 2 };
+    const white = renderToStaticMarkup(createElement(MaterialDiff, { material, colour: 'white' }));
+    assert.match(white, /material-piece bishop">♝<\/span><span class="material-score">\+2</);
+    const black = renderToStaticMarkup(createElement(MaterialDiff, { material, colour: 'black' }));
+    assert.match(black, /material-piece pawn">♟</);
+    assert.doesNotMatch(black, /material-score/);
+    const level = { extra: { white: [], black: [] }, score: 0 };
+    assert.equal(renderToStaticMarkup(createElement(MaterialDiff, { material: level, colour: 'white' })), '');
   });
 
   test('the controls offer abort before the player has moved, then resign', () => {
