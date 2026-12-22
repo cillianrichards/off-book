@@ -58,6 +58,7 @@ def test_writes_the_positions_and_a_manifest_that_checks_them(tmp_path: Path) ->
     }
     assert manifest["sha256"] == hashlib.sha256(data).hexdigest()
     assert manifest["positions"] == 1
+    assert manifest["licence"] == "CC0-1.0"
     assert manifest["published_at"] == "2026-12-22T12:00:00+00:00"
     assert manifest["filters"]["rare_below_percent"] == "0.05"
     assert manifest["filters"]["max_swing_cp"] == 100

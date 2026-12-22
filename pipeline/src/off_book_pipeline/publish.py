@@ -27,6 +27,9 @@ from off_book_pipeline.filters import read_filtered
 
 FORMAT = 1
 
+LICENCE = "CC0-1.0"
+"""Published pool data is dedicated to the public domain (decided 22 December 2026); the code is AGPL."""
+
 
 class PublishRefused(Exception):
     """The inputs do not describe one pool, or the version has already been written."""
@@ -85,6 +88,7 @@ def publish(
     manifest = {
         "format": FORMAT,
         "version": version,
+        "licence": LICENCE,
         "published_at": published_at.astimezone(UTC).isoformat(timespec="seconds"),
         "engine": header["run"]["engine"],
         "search": header["run"]["search"],

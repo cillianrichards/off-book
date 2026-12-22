@@ -47,7 +47,7 @@ Note on the WebAssembly build: P2-19 chose `@lichess-org/stockfish-web`, as Lich
 
 ## Data sources
 
-Game collections the pipeline reads. Off Book publishes positions and counts derived from them, never the games.
+Game collections the pipeline reads. Off Book publishes positions and counts derived from them, never the games. Published pools are CC0-1.0, which waives only Off Book's own rights and leaves the source's terms as they are.
 
 | Source | Used in | Terms | Status |
 | --- | --- | --- | --- |

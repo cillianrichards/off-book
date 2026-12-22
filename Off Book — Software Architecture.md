@@ -264,6 +264,8 @@ Build the riskiest part first. Whether a pool exists at all is the one question 
 
 **Decided (22 December 2026):** a pool keeps each best-move gap as the engine reported it, negative ones included. A search stopped at its node count can leave the second line scored above the first (956 of pool v1's 18,216 positions, typically by 3 centipawns). The gap is recorded for the monthly check and filters nothing, so the check that refused negative values was removed rather than the values changed.
 
+**Decided (22 December 2026):** published pool data is CC0-1.0, in the spirit of openness, as Lichess releases its open database; the code stays AGPL-3.0-or-later. Each manifest states the licence. Staging gets its pool from a job run by hand (P3-16).
+
 1. **How long before a seek widens?** Too short and nobody gets the band they asked for; too long and the second player online leaves before the first is matched.
 2. **How do you concentrate players in time?** With one time control and no engine opponents, the number of people online at the same moment decides everything. Scheduled sessions, arenas or notifications when someone is seeking are the usual levers.
 3. **Should a player's chosen band persist across pairings?** Re-posting the seek automatically after a return to the lobby saves a step, but may keep someone in a band they have just shown they dislike.
