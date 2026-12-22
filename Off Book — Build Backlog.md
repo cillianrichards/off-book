@@ -105,6 +105,7 @@ Exit test: pool v1 is published, with every band intended for launch clearing D-
 
 - **P3-01, P3-02 and P3-03** (Lichess database ingestion, look-ahead rarity and the rarity filter) were retired on 1 November 2026: rarity now selects the candidates in P1-02, counted at any point in a game, with no look-ahead.
 - [ ] **P3-04 Publish pool v1.** The pipeline writes pool v1 as a file plus manifest (engine build, search and filter settings, checksum) and attaches it to a GitHub release, which is its record; an existing version's release is never replaced. A loader verifies the checksum and writes `PoolVersion` and its positions to PostgreSQL in one transaction, refusing a version already present. Done when a reset database is rebuilt from the release alone.
+- [ ] **P3-16 Load a pool on staging.** A Container Apps job, like the migration job, runs the app image's loader for a chosen version, started by hand from GitHub Actions, since the staging database is reachable only from within Azure. Done when staging holds pool v1 from its release and a second run leaves it unchanged. *Needs P3-04, P2-01.*
 - **P3-05** (pool exit test after rarity) was retired with them: P1-09 now tests the pool after rarity.
 
 **Pairing state machine**
