@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test \"src/**/*.test.ts\"",
     "test:postgres": "node --test \"src/**/*.postgres.test.ts\"",
-    "seed": "node src/seed.ts"
+    "seed": "node src/seed.ts",
+    "load-pool": "node src/load-pool.ts"
   },
   "dependencies": {
     "@off-book/protocol": "workspace:*",

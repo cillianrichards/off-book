@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const SRC = dirname(fileURLToPath(import.meta.url));
-const MODULES = ['accounts', 'challenges', 'game', 'pairing', 'lobby', 'rating', 'fair-play'];
+const MODULES = ['accounts', 'challenges', 'game', 'pairing', 'lobby', 'rating', 'fair-play', 'catalogue'];
 
 const sourceFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap(entry =>

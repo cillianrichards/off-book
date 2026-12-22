@@ -18,7 +18,8 @@
     "db:up": "docker compose run --rm --quiet-pull migrate",
     "db:check": "bash db/check.sh",
     "engine": "pnpm --filter @off-book/client engine",
-    "db:seed": "pnpm --filter @off-book/server seed"
+    "db:seed": "pnpm --filter @off-book/server seed",
+    "db:load-pool": "pnpm --filter @off-book/server load-pool"
   },
   "devDependencies": {
     "oxfmt": "0.74.0",
