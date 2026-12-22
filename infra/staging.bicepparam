@@ -1,5 +1,5 @@
-// Staging, the only environment until launch (P2-01, X-11). Values marked PLACEHOLDER must be set
-// before the first deploy; see "Deploying to staging" in the README. Images and the database password
+// Staging, the only environment until launch (P2-01, X-11); set-up is under "Deploying to staging" in
+// the README. Images and the database password
 // are passed by the deploy workflow, not kept here.
 using 'main.bicep'
 
@@ -15,9 +15,11 @@ param postgresSkuName = 'Standard_B1ms'
 param postgresSkuTier = 'Burstable'
 param postgresStorageGb = 32
 
-// PLACEHOLDER: a monthly limit in the subscription's currency, and who is warned as it nears.
-param monthlyBudget = 20
-param budgetContactEmails = ['PLACEHOLDER@example.com']
+// A monthly budget in the subscription's currency, pounds, and who is warned: at 80% spent, and when
+// the month is forecast to pass it. A warning only: Azure does not stop at it. Staging should cost
+// nothing in the free year, so any alert means something has changed (decided 22 December 2026).
+param monthlyBudget = 10
+param budgetContactEmails = ['cillianrichards@gmail.com']
 
 // Set by the deploy workflow on each run. SERVER_IMAGE is empty on the first deploy, which then creates
 // everything but the app; the password comes from the POSTGRES_ADMIN_PASSWORD GitHub secret.
