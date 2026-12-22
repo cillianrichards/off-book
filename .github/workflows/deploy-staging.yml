@@ -32,9 +32,9 @@ jobs:
     name: Deploy
     runs-on: ubuntu-latest
     environment: staging
-    if: >-
-      vars.AZURE_CLIENT_ID != '' &&
-      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    # The Azure variables live on the `staging` environment, which a job-level `if` cannot see, so the
+    # first step checks them and every later step waits on its answer.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     env:
       AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
@@ -42,11 +42,22 @@ jobs:
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check Azure is set up
+        run: |
+          if [ -z "$AZURE_CLIENT_ID" ]; then
+            echo "The staging environment has no Azure variables yet: nothing to deploy." >> "$GITHUB_STEP_SUMMARY"
+            echo "READY=false" >> "$GITHUB_ENV"
+          else
+            echo "READY=true" >> "$GITHUB_ENV"
+          fi
+
+      - if: env.READY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.COMMIT }}
 
       - name: Build and push images
+        if: env.READY == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -64,6 +75,7 @@ jobs:
           echo "MIGRATE_IMAGE=$migrate" >> "$GITHUB_ENV"
 
       - name: Sign in to Azure
+        if: env.READY == 'true'
         run: |
           token=$(curl --silent --show-error --fail \
             --header "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
@@ -74,6 +86,7 @@ jobs:
           az bicep install
 
       - name: Apply the infrastructure, keeping the app on its current image
+        if: env.READY == 'true'
         env:
           POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
           REGISTRY_SERVER: ${{ vars.REGISTRY_SERVER }}
@@ -88,6 +101,7 @@ jobs:
             --parameters infra/staging.bicepparam --output none
 
       - name: Migrate the database
+        if: env.READY == 'true'
         run: |
           execution=$(az containerapp job start --resource-group "$RESOURCE_GROUP" \
             --name job-offbook-staging-migrate --query name --output tsv)
@@ -106,6 +120,7 @@ jobs:
           exit 1
 
       - name: Move the app to the new image
+        if: env.READY == 'true'
         env:
           POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
           REGISTRY_SERVER: ${{ vars.REGISTRY_SERVER }}
@@ -119,6 +134,7 @@ jobs:
           echo "### Staging: $url" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check it answers
+        if: env.READY == 'true'
         run: |
           # Staging may be scaled to none, so the first request can wait for a cold start.
           curl --silent --show-error --fail --retry 30 --retry-delay 5 --retry-all-errors "$APP_URL/health"
