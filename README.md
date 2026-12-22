@@ -111,6 +111,8 @@ Filter the finished analysis (P1-06) with `uv run python -m off_book_pipeline.fi
 
 Count the filtered positions per band (P1-07) with `uv run python -m off_book_pipeline.coverage FILTERED`: Balanced (under 0.75 of a pawn) and Better and Worse (0.75 up to the ceiling), each split by which colour is better. It also runs the Phase 1 exit test (P1-09): every band must hold at least 600 positions (D-06; `--minimum` changes it), and the command exits with status 1 if any band falls short. It prints the counts and results and writes them to `FILTERED.coverage.json`.
 
+Publish a pool (P3-04) with `uv run python -m off_book_pipeline.publish VERSION CANDIDATES FILTERED DIRECTORY`, where CANDIDATES has its report beside it. It writes `pool-vN.jsonl` and `pool-vN.manifest.json`, and never overwrites them. Attach both to a GitHub release tagged `pool-vN`, which is the pool's record: never replace it. Load a published pool into the database named by `DATABASE_URL` with `pnpm db:load-pool VERSION`, or add `--from DIRECTORY` to read the two files from disk. It checks the checksum, writes the version and its positions in one transaction, and leaves a version already there alone.
+
 Local database: Docker with Compose. PostgreSQL 18 runs in a container, bound to localhost, and dbmate applies the migrations in `db/migrations`.
 
 ```sh
