@@ -79,10 +79,11 @@ export class PostgresChallengeStore implements ChallengeStore {
     return rowCount === 1;
   }
 
-  async cancel(id: string, creatorId: string): Promise<boolean> {
+  async cancel(id: string, userId: string): Promise<boolean> {
     const { rowCount } = await this.#pool.query(
-      `update challenge set status = 'cancelled' where id = $1 and creator_id = $2 and status = 'open'`,
-      [id, creatorId],
+      `update challenge set status = 'cancelled', accepted_by = null
+       where id = $1 and (creator_id = $2 or accepted_by = $2) and status in ('open', 'accepted')`,
+      [id, userId],
     );
     return rowCount === 1;
   }

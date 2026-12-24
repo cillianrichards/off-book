@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
-import type { ChallengeView, GameView } from '@off-book/protocol';
+import type { ChallengeView, GameView, RevealView } from '@off-book/protocol';
 
 import { Bus } from '../bus.ts';
 import type { Catalogue, PoolBand } from '../catalogue/index.ts';
@@ -20,7 +20,7 @@ import { MemoryPairingStore } from '../testing/memory-pairings.ts';
 import { MemoryGameStore } from '../testing/memory-store.ts';
 import { testAuthenticate } from '../testing/test-auth.ts';
 import { challengeRoutes } from './http.ts';
-import { CHALLENGE_MS, Challenges } from './service.ts';
+import { CHALLENGE_MS, Challenges, PRESENT_MS } from './service.ts';
 
 const PUBLIC = 'http://localhost:5173';
 // After 1.d4 d5 2.c4 e6 3.Nc3 Nf6 4.Bg5 Nbd7 5.e3 c6 6.Nf3: Black to move.
@@ -121,10 +121,19 @@ describe('challenge links', () => {
     (await (await fetch(`${base}/api/challenges/${id}`)).json()) as ChallengeView;
 
   const game = async (id: string) => (await (await fetch(`${base}/api/games/${id}`)).json()) as GameView;
-  const accept = async (id: string, user = 'bob') => {
-    const response = await post(`/api/challenges/${id}/accept`, user);
+  const seen = async (path: string, user: string) => {
+    const response = await post(path, user);
     assert.equal(response.status, 200, await response.clone().text());
-    return ((await response.json()) as { gameId: string }).gameId;
+    return (await response.json()) as ChallengeView;
+  };
+  const arrive = (id: string, user: string) => seen(`/api/challenges/${id}/arrive`, user);
+  /** Bob accepts Alice's challenge and both are on its page; the game's id. */
+  const meet = async (id: string) => {
+    await seen(`/api/challenges/${id}/accept`, 'bob');
+    await arrive(id, 'bob');
+    const { gameId } = await arrive(id, 'alice');
+    assert.ok(gameId);
+    return gameId;
   };
 
   test('makes a link with a preset and the creator’s band, and no position yet', async () => {
@@ -166,11 +175,11 @@ describe('challenge links', () => {
     assert.equal((await view(id)).status, 'open');
   });
 
-  test('accepting draws a position and starts its game, at an address of its own', async () => {
+  test('once both are there a position is drawn and its game starts, at an address of its own', async () => {
     const id = await make({ clock: { initialSeconds: 300, incrementSeconds: 3 }, band: 'balanced' });
     assert.equal((await post(`/api/challenges/${id}/accept`, 'alice')).status, 409, 'not your own');
     coin = 0;
-    const gameId = await accept(id);
+    const gameId = await meet(id);
     assert.notEqual(gameId, id);
     const started = await game(gameId);
     assert.deepEqual(started.players, { white: 'alice', black: 'bob' });
@@ -184,9 +193,60 @@ describe('challenge links', () => {
     assert.equal((await post(`/api/challenges/${id}/accept`, 'carol')).status, 409, 'taken');
   });
 
+  test('an accepted challenge waits for both players, drawing and timing nothing until then', async () => {
+    const id = await make({ clock: TEN, band: 'balanced' });
+    // Alice's page being open before anyone accepts does not count.
+    await arrive(id, 'alice');
+    const drawn = draws.length;
+    const accepted = await seen(`/api/challenges/${id}/accept`, 'bob');
+    assert.equal(accepted.status, 'accepted');
+    assert.deepEqual(accepted.acceptor, { id: 'bob', handle: 'Bob' });
+    assert.equal((await arrive(id, 'bob')).gameId, undefined);
+    assert.equal((await arrive(id, 'carol')).gameId, undefined, 'a stranger does not count');
+    // Bob gives up waiting before Alice comes, so they still have not met.
+    time.advance(PRESENT_MS + 1);
+    assert.equal((await arrive(id, 'alice')).gameId, undefined);
+    assert.equal(draws.length, drawn);
+    const { gameId } = await arrive(id, 'bob');
+    assert.ok(gameId);
+    const reveal = await fetch(`${base}/api/games/${gameId}/pairing`, { headers: { 'x-test-user': 'bob' } });
+    assert.equal(((await reveal.json()) as RevealView).firstMove?.msLeft, 30_000);
+  });
+
+  test('both arriving at once start one game', async () => {
+    const id = await make({ clock: TEN, band: 'balanced' });
+    await seen(`/api/challenges/${id}/accept`, 'bob');
+    const drawn = draws.length;
+    await Promise.all(['alice', 'bob', 'alice', 'bob'].map(user => arrive(id, user)));
+    assert.equal(draws.length, drawn + 1);
+    assert.equal((await view(id)).gameId, (await arrive(id, 'bob')).gameId);
+  });
+
+  test('either player may withdraw while waiting, but not once the game has started', async () => {
+    for (const user of ['alice', 'bob']) {
+      const id = await make({ clock: TEN, band: 'balanced' });
+      await seen(`/api/challenges/${id}/accept`, 'bob');
+      assert.equal((await post(`/api/challenges/${id}/cancel`, 'carol')).status, 409);
+      assert.equal((await post(`/api/challenges/${id}/cancel`, user)).status, 200);
+      assert.equal((await view(id)).status, 'cancelled');
+    }
+    const started = await make({ clock: TEN, band: 'balanced' });
+    await meet(started);
+    assert.equal((await post(`/api/challenges/${started}/cancel`, 'alice')).status, 409);
+  });
+
+  test('players who do not meet by the challenge’s end do not play it', async () => {
+    const id = await make({ clock: TEN, band: 'balanced' });
+    await seen(`/api/challenges/${id}/accept`, 'bob');
+    time.advance(CHALLENGE_MS);
+    await arrive(id, 'bob');
+    const late = await arrive(id, 'alice');
+    assert.deepEqual([late.status, late.gameId], ['expired', undefined]);
+  });
+
   test('in Balanced, colour is a fair coin', async () => {
     coin = 0.9;
-    const gameId = await accept(await make({ clock: TEN, band: 'balanced' }));
+    const gameId = await meet(await make({ clock: TEN, band: 'balanced' }));
     assert.deepEqual((await game(gameId)).players, { white: 'bob', black: 'alice' });
     coin = 0;
   });
@@ -197,7 +257,7 @@ describe('challenge links', () => {
       ['better', { white: 'bob', black: 'alice' }],
       ['worse', { white: 'alice', black: 'bob' }],
     ] as const) {
-      const gameId = await accept(await make({ clock: TEN, band }));
+      const gameId = await meet(await make({ clock: TEN, band }));
       const started = await game(gameId);
       assert.equal(draws.at(-1), 'unbalanced');
       assert.deepEqual(started.players, players, band);
@@ -206,7 +266,7 @@ describe('challenge links', () => {
   });
 
   test('gives each player of the game, and nobody else, what the reveal needs (P3-14)', async () => {
-    const gameId = await accept(await make({ clock: TEN, band: 'balanced' }));
+    const gameId = await meet(await make({ clock: TEN, band: 'balanced' }));
     const reveal = (user?: string) =>
       fetch(`${base}/api/games/${gameId}/pairing`, {
         headers: user === undefined ? {} : { 'x-test-user': user },

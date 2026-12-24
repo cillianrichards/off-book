@@ -1,5 +1,6 @@
 // A challenge link (P2-13, P3-12). Its creator shares it and waits; anyone else may accept it once signed in.
-// No position is shown until then: it is drawn when the challenge is accepted, and both players go to the game.
+// The page then tells the server each second that its player is here, and once both are, the position is drawn
+// and both go to the game. A page in the background does not count, but its title says that it is wanted.
 
 import { useEffect, useState } from 'react';
 
@@ -9,7 +10,8 @@ import { type Account, getJson, postJson, signInUrl } from './api.ts';
 import { acceptorBand, bandDescription, clockLabel } from './labels.ts';
 import { PrivacyNote } from './PrivacyNote.tsx';
 
-const POLL_MS = 2000;
+const OPEN_POLL_MS = 2000;
+const MEETING_POLL_MS = 1000;
 
 export function ChallengePage({
   challenge: initial,
@@ -23,32 +25,64 @@ export function ChallengePage({
   const [copied, setCopied] = useState(false);
   const yours = account.user !== null && account.user.id === challenge.creator.id;
 
-  // The creator waits for someone to accept; the game then appears at the same address.
+  const accepted = challenge.acceptor !== undefined && account.user?.id === challenge.acceptor.id;
+  const meeting = challenge.status === 'accepted' && (yours || accepted);
+  const waiting = meeting || (yours && challenge.status === 'open');
+  const other = yours ? challenge.acceptor?.handle : challenge.creator.handle;
+
   useEffect(() => {
-    if (!yours || challenge.status !== 'open') return () => {};
-    const timer = setInterval(() => {
-      void getJson<ChallengeView>(`/api/challenges/${challenge.id}`).then(answer => {
-        if (answer.body === undefined) return;
-        if (answer.body.gameId !== undefined) location.assign(`/${answer.body.gameId}`);
-        else setChallenge(answer.body);
-      });
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [yours, challenge.id, challenge.status]);
+    if (!waiting) return () => {};
+    const { id } = challenge;
+    const poll = async () => {
+      const answer =
+        meeting && document.visibilityState === 'visible'
+          ? await postJson<ChallengeView>(`/api/challenges/${id}/arrive`)
+          : await getJson<ChallengeView>(`/api/challenges/${id}`);
+      if (answer.status !== 200 || answer.body === undefined) return;
+      if (answer.body.gameId !== undefined) location.assign(`/${answer.body.gameId}`);
+      else setChallenge(answer.body);
+    };
+    const now = () => void poll().catch(() => {});
+    if (meeting) now();
+    const timer = setInterval(now, meeting ? MEETING_POLL_MS : OPEN_POLL_MS);
+    document.addEventListener('visibilitychange', now);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', now);
+    };
+  }, [waiting, meeting, challenge.id]);
+
+  // Seen in the tab bar by a creator who is doing something else.
+  useEffect(() => {
+    if (!meeting) return () => {};
+    const before = document.title;
+    document.title = 'Challenge accepted – Off Book';
+    return () => {
+      document.title = before;
+    };
+  }, [meeting]);
 
   const viewerBand = yours ? challenge.band : acceptorBand(challenge.band);
   const link = `${location.origin}/${challenge.id}`;
 
   const accept = async () => {
     setProblem(undefined);
-    const answer = await postJson<{ gameId?: string }>(`/api/challenges/${challenge.id}/accept`);
-    if (answer.status === 200 && answer.body?.gameId !== undefined) {
-      location.assign(`/${answer.body.gameId}`);
+    const answer = await postJson<ChallengeView>(`/api/challenges/${challenge.id}/accept`);
+    if (answer.status === 200 && answer.body !== undefined) {
+      setChallenge(answer.body);
       return;
     }
     setProblem('Someone else took this challenge, or it was withdrawn.');
     const fresh = await getJson<ChallengeView>(`/api/challenges/${challenge.id}`);
     if (fresh.body !== undefined) setChallenge(fresh.body);
+  };
+
+  const withdraw = async () => {
+    await postJson(`/api/challenges/${challenge.id}/cancel`);
+    // Whatever the server says now: the game may have started first.
+    const fresh = await getJson<ChallengeView>(`/api/challenges/${challenge.id}`);
+    if (fresh.body?.gameId !== undefined) location.assign(`/${fresh.body.gameId}`);
+    else if (fresh.body !== undefined) setChallenge(fresh.body);
   };
 
   return (
@@ -61,10 +95,24 @@ export function ChallengePage({
         </p>
         {challenge.status === 'open' && (
           <p className="muted">
-            The position is drawn when the challenge is accepted. Whoever moves first then has 30 seconds.
+            The position is drawn once the challenge is accepted and you are both on this page. Whoever moves
+            first then has 30 seconds.
           </p>
         )}
-        <Status challenge={challenge} />
+        <Status challenge={challenge} meeting={meeting} />
+        {meeting && (
+          <>
+            <p>
+              <strong>Waiting for {other ?? 'your opponent'}.</strong> The game starts as soon as you are both
+              on this page.
+            </p>
+            <div className="button-row">
+              <button type="button" className="button" onClick={() => void withdraw()}>
+                {yours ? 'Withdraw' : 'Leave'}
+              </button>
+            </div>
+          </>
+        )}
         {challenge.status === 'open' && yours && (
           <>
             <p className="muted">Send this link to a friend. Whoever opens it first and accepts plays you.</p>
@@ -84,14 +132,7 @@ export function ChallengePage({
                     ? 'Copied'
                     : 'Copy link'}
               </button>
-              <button
-                type="button"
-                className="button"
-                onClick={() =>
-                  void postJson(`/api/challenges/${challenge.id}/cancel`).then(() =>
-                    setChallenge({ ...challenge, status: 'cancelled' }),
-                  )
-                }>
+              <button type="button" className="button" onClick={() => void withdraw()}>
                 Withdraw
               </button>
             </div>
@@ -117,9 +158,12 @@ export function ChallengePage({
   );
 }
 
-function Status({ challenge }: { readonly challenge: ChallengeView }) {
+function Status({ challenge, meeting }: { readonly challenge: ChallengeView; readonly meeting: boolean }) {
   if (challenge.status === 'cancelled') return <p className="problem">This challenge was withdrawn.</p>;
   if (challenge.status === 'expired') return <p className="problem">This challenge has expired.</p>;
-  if (challenge.status === 'accepted') return <p className="muted">This challenge has been accepted.</p>;
+  if (challenge.status === 'failed')
+    return <p className="problem">The game could not be started. Please make a new link.</p>;
+  if (challenge.status === 'accepted' && !meeting)
+    return <p className="muted">This challenge has been accepted.</p>;
   return null;
 }

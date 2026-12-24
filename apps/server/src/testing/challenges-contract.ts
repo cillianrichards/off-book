@@ -79,4 +79,15 @@ export function challengesContract(
     assert.equal(await store().accept(challenge.id, taker, during), false);
     assert.equal(await store().cancel(challenge.id, creator), false, 'already cancelled');
   });
+
+  test('lets either player withdraw an accepted challenge, and nobody else', async () => {
+    for (const player of [creator, taker]) {
+      const challenge = sample();
+      await store().insert(challenge);
+      await store().accept(challenge.id, taker, during);
+      assert.equal(await store().cancel(challenge.id, other), false);
+      assert.equal(await store().cancel(challenge.id, player), true);
+      assert.deepEqual(await store().load(challenge.id), { ...challenge, status: 'cancelled' });
+    }
+  });
 }

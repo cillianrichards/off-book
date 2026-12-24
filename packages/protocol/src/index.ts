@@ -199,9 +199,13 @@ export interface ChallengeView {
   readonly clock: ClockSettings;
   /** The creator's band and side; whoever accepts takes the matching one. */
   readonly band: Band;
-  readonly status: 'open' | 'accepted' | 'cancelled' | 'expired';
+  /** `accepted` until both players are on the page, when the game starts; `failed` if it could not. */
+  readonly status: 'open' | 'accepted' | 'cancelled' | 'expired' | 'failed';
+  /** An accepted challenge whose players have not met on its page by then expires too. */
   readonly expiresAt: number;
-  /** Once accepted, the game being played: a redraw replaces it with another. */
+  /** Whoever accepted it. */
+  readonly acceptor?: PlayerView;
+  /** Once started, the game being played: a redraw replaces it with another. */
   readonly gameId?: string;
 }
 

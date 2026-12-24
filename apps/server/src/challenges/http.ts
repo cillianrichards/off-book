@@ -2,7 +2,8 @@
 //   POST /api/challenges {clock, band}         make a link; signed in only
 //   GET  /api/challenges/:id                     the challenge, as anyone with the link sees it
 //   POST /api/challenges/:id/accept              play it; signed in only
-//   POST /api/challenges/:id/cancel              withdraw it; its creator only
+//   POST /api/challenges/:id/arrive              say you are on its page; its players only
+//   POST /api/challenges/:id/cancel              withdraw it before its game starts; its players only
 
 import { fromOwnPages, json, readJson, type Routes } from '../http.ts';
 import type { Authenticate } from '../server.ts';
@@ -46,7 +47,7 @@ export function challengeRoutes(
       return true;
     }
 
-    if ((action === 'accept' || action === 'cancel') && method === 'POST') {
+    if ((action === 'accept' || action === 'arrive' || action === 'cancel') && method === 'POST') {
       if (!fromOwnPages(request, publicUrl)) return refuse(response, 403, 'Not from this site');
       const userId = await authenticate(request);
       if (userId === undefined) return refuse(response, 401, 'Sign in to play');
@@ -55,8 +56,14 @@ export function challengeRoutes(
         json(response, cancelled ? 200 : 409, cancelled ? {} : { error: 'Not an open challenge of yours' });
         return true;
       }
+      if (action === 'arrive') {
+        const view = await challenges.arrive(id, userId);
+        if (view === undefined) return refuse(response, 404, 'No such challenge');
+        json(response, 200, view);
+        return true;
+      }
       const accepted = await challenges.accept(id, userId);
-      if (accepted.ok) json(response, 200, { gameId: accepted.gameId });
+      if (accepted.ok) json(response, 200, accepted.challenge);
       else if (accepted.error === 'notFound') json(response, 404, { error: accepted.error });
       else json(response, 409, { error: accepted.error });
       return true;

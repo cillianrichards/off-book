@@ -20,6 +20,6 @@ export interface ChallengeStore {
   load(id: string): Promise<Challenge | undefined>;
   /** Takes an open, unexpired challenge for `userId`; false if someone else got there first, or it lapsed. */
   accept(id: string, userId: string, now: number): Promise<boolean>;
-  /** Withdraws an open challenge; only its creator may. */
-  cancel(id: string, creatorId: string): Promise<boolean>;
+  /** Withdraws a challenge that is open or accepted: its creator may, and whoever accepted it. */
+  cancel(id: string, userId: string): Promise<boolean>;
 }

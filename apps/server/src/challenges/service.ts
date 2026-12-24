@@ -1,7 +1,8 @@
 // Challenge links (P2-13, P3-12): a player makes a link with a time-control preset and their band and side;
-// whoever opens it first and accepts plays them. Accepting opens a pairing, under the challenge's id, with
-// a position drawn from the pool, so the address shows the challenge and then whichever of the pairing's
-// games is being played.
+// whoever opens it first and accepts plays them. Once both are on the challenge's page a pairing opens, under
+// the challenge's id, with a position drawn from the pool, so the address shows the challenge and then
+// whichever of the pairing's games is being played. Nothing is drawn or timed before then, so nobody is
+// charged for being away, and neither can study the position while the other is still to come.
 
 import { type Band, type ChallengeView, type ClockSettings, TIME_CONTROL_PRESETS } from '@off-book/protocol';
 
@@ -27,8 +28,11 @@ export interface ChallengePairings {
   gameOf(id: string): Promise<string | undefined>;
 }
 
-/** How long a challenge stays open. */
+/** How long a challenge stays open, and how long its players then have to meet. */
 export const CHALLENGE_MS = 24 * 60 * 60 * 1000;
+
+/** A player is on the challenge's page if it said so this recently; it says so every second. */
+export const PRESENT_MS = 5000;
 
 export interface ChallengesOptions {
   readonly store: ChallengeStore;
@@ -49,11 +53,15 @@ export type Made =
   | { readonly ok: false; readonly error: 'clock' | 'band' | 'pool'; readonly message: string };
 
 export type Accepted =
-  | { readonly ok: true; readonly gameId: string }
-  | { readonly ok: false; readonly error: 'notFound' | 'own' | 'gone' | 'failed' };
+  | { readonly ok: true; readonly challenge: ChallengeView }
+  | { readonly ok: false; readonly error: 'notFound' | 'own' | 'gone' };
 
 export class Challenges {
   readonly #options: ChallengesOptions;
+  /** When each player of an accepted challenge last said they were on its page. */
+  readonly #present = new Map<string, Map<string, number>>();
+  /** The last piece of work on each challenge, so that it is never started twice, or while withdrawn. */
+  readonly #queues = new Map<string, Promise<unknown>>();
 
   constructor(options: ChallengesOptions) {
     this.#options = options;
@@ -94,45 +102,109 @@ export class Challenges {
     throw new Error('Could not find an unused challenge id');
   }
 
-  async view(id: string): Promise<ChallengeView | undefined> {
+  /** The challenge once any work in hand on it is done, so a game being started is seen whole. */
+  view(id: string): Promise<ChallengeView | undefined> {
+    return this.#inTurn(id, () => this.#view(id));
+  }
+
+  async #view(id: string): Promise<ChallengeView | undefined> {
     const challenge = await this.#options.store.load(id);
     if (challenge === undefined) return undefined;
     const handle = (await this.#options.handleOf(challenge.creatorId)) ?? 'unknown';
-    const expired = challenge.status === 'open' && challenge.expiresAt <= this.#options.time.now();
-    const gameId =
-      challenge.status === 'accepted' ? await this.#options.pairings.gameOf(challenge.id) : undefined;
+    const { pairings, time } = this.#options;
+    const { acceptedBy } = challenge;
+    const gameId = acceptedBy === null ? undefined : await pairings.gameOf(id);
+    let status: ChallengeView['status'] = challenge.status;
+    if (acceptedBy !== null && gameId === undefined && (await pairings.taken(id))) status = 'failed';
+    else if (status !== 'cancelled' && gameId === undefined && challenge.expiresAt <= time.now())
+      status = 'expired';
     return {
       id: challenge.id,
       creator: { id: challenge.creatorId, handle },
       clock: challenge.clock,
       band: challenge.band,
-      status: expired ? 'expired' : challenge.status,
+      status,
       expiresAt: challenge.expiresAt,
+      ...(acceptedBy === null
+        ? {}
+        : {
+            acceptor: { id: acceptedBy, handle: (await this.#options.handleOf(acceptedBy)) ?? 'unknown' },
+          }),
       ...(gameId === undefined ? {} : { gameId }),
     };
   }
 
+  /** Takes the challenge for this player. The game waits for both players to `arrive`. */
   async accept(id: string, userId: string): Promise<Accepted> {
-    const { store, pairings, time, log } = this.#options;
+    const { store, time } = this.#options;
     const challenge = await store.load(id);
     if (challenge === undefined) return { ok: false, error: 'notFound' };
     if (challenge.creatorId === userId) return { ok: false, error: 'own' };
     if (!(await store.accept(id, userId, time.now()))) return { ok: false, error: 'gone' };
-    const opened = await pairings.open({
-      id,
-      creator: { userId: challenge.creatorId, band: challenge.band },
-      taker: userId,
-      clock: challenge.clock,
-    });
-    const gameId = opened ? await pairings.gameOf(id) : undefined;
-    if (gameId === undefined) {
-      log.error('an accepted challenge could not start its game', { challenge: id });
-      return { ok: false, error: 'failed' };
-    }
-    return { ok: true, gameId };
+    return { ok: true, challenge: (await this.view(id))! };
   }
 
-  async cancel(id: string, userId: string): Promise<boolean> {
-    return this.#options.store.cancel(id, userId);
+  /**
+   * A player has the challenge's page in front of them. Once both do, the game starts. Anyone else, or an
+   * arrival before the challenge is accepted, changes nothing.
+   */
+  arrive(id: string, userId: string): Promise<ChallengeView | undefined> {
+    return this.#inTurn(id, async () => {
+      const { store, pairings, time, log } = this.#options;
+      const challenge = await store.load(id);
+      const now = time.now();
+      if (
+        challenge === undefined ||
+        challenge.acceptedBy === null ||
+        challenge.expiresAt <= now ||
+        (userId !== challenge.creatorId && userId !== challenge.acceptedBy) ||
+        (await pairings.taken(id))
+      )
+        return this.#view(id);
+
+      this.#forgetAbsent(now);
+      const here = this.#present.get(id) ?? new Map<string, number>();
+      this.#present.set(id, here.set(userId, now));
+      if (here.has(challenge.creatorId) && here.has(challenge.acceptedBy)) {
+        this.#present.delete(id);
+        const opened = await pairings.open({
+          id,
+          creator: { userId: challenge.creatorId, band: challenge.band },
+          taker: challenge.acceptedBy,
+          clock: challenge.clock,
+        });
+        // With nothing drawn, both pages keep saying they are there, which tries again.
+        if (!opened) log.error('an accepted challenge could not start its game', { challenge: id });
+      }
+      return this.#view(id);
+    });
+  }
+
+  /** Withdraws the challenge, unless its game has started. */
+  cancel(id: string, userId: string): Promise<boolean> {
+    return this.#inTurn(id, async () => {
+      if (await this.#options.pairings.taken(id)) return false;
+      return this.#options.store.cancel(id, userId);
+    });
+  }
+
+  #forgetAbsent(now: number): void {
+    for (const [id, here] of this.#present) {
+      for (const [userId, at] of here) if (now - at > PRESENT_MS) here.delete(userId);
+      if (here.size === 0) this.#present.delete(id);
+    }
+  }
+
+  #inTurn<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const result = (this.#queues.get(id) ?? Promise.resolve()).then(work);
+    const settled = result.then(
+      () => {},
+      () => {},
+    );
+    this.#queues.set(id, settled);
+    void settled.then(() => {
+      if (this.#queues.get(id) === settled) this.#queues.delete(id);
+    });
+    return result;
   }
 }

@@ -23,11 +23,11 @@ export class MemoryChallengeStore implements ChallengeStore {
     return true;
   }
 
-  async cancel(id: string, creatorId: string): Promise<boolean> {
+  async cancel(id: string, userId: string): Promise<boolean> {
     const challenge = this.#challenges.get(id);
-    if (challenge === undefined || challenge.status !== 'open' || challenge.creatorId !== creatorId)
-      return false;
-    this.#challenges.set(id, { ...challenge, status: 'cancelled' });
+    if (challenge === undefined || challenge.status === 'cancelled') return false;
+    if (challenge.creatorId !== userId && challenge.acceptedBy !== userId) return false;
+    this.#challenges.set(id, { ...challenge, status: 'cancelled', acceptedBy: null });
     return true;
   }
 }
