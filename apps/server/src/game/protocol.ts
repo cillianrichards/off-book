@@ -38,6 +38,10 @@ export function parseClientMessage(text: string): ClientMessage | undefined {
       const { yes } = value as { yes?: unknown };
       return typeof yes === 'boolean' ? { t: 'takeback', yes } : undefined;
     }
+    case 'rematch': {
+      const { yes } = value as { yes?: unknown };
+      return typeof yes === 'boolean' ? { t: 'rematch', yes } : undefined;
+    }
     case 'draw': {
       const { yes } = value as { yes?: unknown };
       return typeof yes === 'boolean' ? { t: 'draw', yes } : undefined;

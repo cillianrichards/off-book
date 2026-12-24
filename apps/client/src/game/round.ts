@@ -22,6 +22,8 @@ export type Effect =
   | { readonly type: 'sound'; readonly sound: 'move' | 'capture' }
   /** Ask the server for the whole game again: a message was missed, or a move was refused. */
   | { readonly type: 'send'; readonly message: ClientMessage }
+  /** Both players agreed to a rematch: go to it (P3-15). */
+  | { readonly type: 'goTo'; readonly gameId: string }
   /** It is now the player's turn, so a premove waiting on the board can be played. */
   | { readonly type: 'playPremove' };
 
@@ -99,6 +101,12 @@ export function applyMessage(round: Round, message: ServerMessage): { round: Rou
         ...(message.takeback === undefined ? {} : { takebackOffer: message.takeback }),
       };
       return { round: { ...round, game }, effects: [] };
+    }
+    case 'rematch': {
+      const { t: _t, ...rematch } = message;
+      const effects: Effect[] =
+        rematch.gameId === undefined ? [] : [{ type: 'goTo', gameId: rematch.gameId }];
+      return { round: { ...round, game: { ...round.game, rematch } }, effects };
     }
     case 'opponent':
       return {

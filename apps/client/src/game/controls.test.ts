@@ -11,6 +11,7 @@ import {
   canResign,
   drawState,
   movesBy,
+  rematchState,
   takebackState,
 } from './controls.ts';
 import { applyMessage, roundFromState } from './round.ts';
@@ -127,4 +128,27 @@ test('the takeback button proposes, can be withdrawn, and answers the opponentâ€
   assert.equal(takebackState(applyMessage(proposing, { t: 'offers' }).round), 'propose');
   // A player's preferences can rule them out of the game.
   assert.equal(takebackState({ ...playing, game: { ...playing.game, takebacks: false } }), 'none');
+});
+
+test('a rematch is offered in a finished pool game while the opponent is there (P3-15)', () => {
+  const pool = { positionId: '1', version: 1, bands: { white: 'balanced', black: 'balanced' } } as const;
+  const at = (
+    rematch: GameView['rematch'],
+    { status = 'finished', connected = true }: { status?: GameView['status']; connected?: boolean } = {},
+  ) => {
+    const base = round(4, 'white', STANDARD_FEN, status);
+    return rematchState({
+      ...base,
+      game: { ...base.game, pool, ...(rematch === undefined ? {} : { rematch }) },
+      opponent: { connected },
+    });
+  };
+  assert.equal(at(undefined), 'offer');
+  assert.equal(at({ offer: 'white' }), 'offering');
+  assert.equal(at({ offer: 'black' }), 'answer');
+  assert.equal(at({ gameId: 'wxyz5678' }, { connected: false }), 'started');
+  assert.equal(at(undefined, { connected: false }), 'away');
+  assert.equal(at(undefined, { status: 'aborted' }), 'none');
+  assert.equal(at(undefined, { status: 'started' }), 'none');
+  assert.equal(rematchState(round(4, 'white', STANDARD_FEN, 'finished')), 'none', 'not from the pool');
 });

@@ -40,6 +40,19 @@ export function drawState(round: Round): 'none' | 'offer' | 'offering' | 'answer
   return last !== undefined && last >= round.game.ply - 20 ? 'recent' : 'offer';
 }
 
+/**
+ * The rematch button (P3-15), as lila's: once a game from the pool has finished, and while the opponent is
+ * still there to accept.
+ */
+export function rematchState(round: Round): 'none' | 'away' | 'offer' | 'offering' | 'answer' | 'started' {
+  if (round.game.status !== 'finished' || round.game.pool === undefined) return 'none';
+  const { offer, gameId } = round.game.rematch ?? {};
+  if (gameId !== undefined) return 'started';
+  if (offer === round.you) return 'offering';
+  if (!round.opponent.connected) return 'away';
+  return offer === undefined ? 'offer' : 'answer';
+}
+
 /** Give the opponent 15 seconds, as lila's button does, while the game is being played (P2-24). */
 export function canGiveTime(round: Round): boolean {
   return round.game.status === 'started';

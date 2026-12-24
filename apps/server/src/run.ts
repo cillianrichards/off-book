@@ -23,7 +23,7 @@ import {
   sessionAuthenticate,
   SignIn,
 } from './accounts/index.ts';
-import { challengePairings } from './challenge-pairings.ts';
+import { challengePairings, pairAgain } from './challenge-pairings.ts';
 import { revealRoutes } from './reveal.ts';
 import { Bus } from './bus.ts';
 import { challengeRoutes, Challenges, PostgresChallengeStore } from './challenges/index.ts';
@@ -90,6 +90,7 @@ export async function run(options: RunOptions): Promise<void> {
     bus,
     pairedAbort: ({ pairingId, positionId }, userId) =>
       pairings.abort(pairingId, positionId, userId).then(refused),
+    rematch: game => pairAgain(game, pairUp),
     ...(options.saveDelayMs === undefined ? {} : { saveDelayMs: options.saveDelayMs }),
     waitForResume: true,
     preferencesOf: userId => accounts.preferences(userId),
@@ -104,6 +105,7 @@ export async function run(options: RunOptions): Promise<void> {
     waitForResume: true,
   });
   connectPairings(bus, pairings, log);
+  const pairUp = challengePairings({ pairings, store: pairingStore, games, catalogue });
   const publicUrl = publicUrlFromEnvironment(port);
   const lichessUrl = process.env.LICHESS_URL ?? 'https://lichess.org';
   const signIn = new SignIn({
@@ -117,7 +119,7 @@ export async function run(options: RunOptions): Promise<void> {
   const authenticate = options.authenticate ?? sessionAuthenticate(signIn);
   const challenges = new Challenges({
     store: new PostgresChallengeStore(pool),
-    pairings: challengePairings({ pairings, store: pairingStore, games, catalogue }),
+    pairings: pairUp,
     time: realTime,
     log,
     handleOf: async userId => (await accounts.userById(userId))?.handle,

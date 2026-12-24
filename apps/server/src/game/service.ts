@@ -3,7 +3,7 @@
 // service decides and tells both players.
 
 import type { Colour } from '@off-book/rules';
-import { DEFAULT_PREFERENCES, type Preferences } from '@off-book/protocol';
+import { DEFAULT_PREFERENCES, type Preferences, type Rematch } from '@off-book/protocol';
 
 import { errorFields, type Log } from '../log.ts';
 import type { Time, Timer } from '../time.ts';
@@ -86,6 +86,11 @@ export interface GameServiceOptions {
     pairing: GamePairing,
     userId: string,
   ) => Promise<'abortLimit' | 'notAllowed' | undefined>;
+  /**
+   * Pairs the players of a finished game from the pool again (P3-15), giving the new game's id, or undefined
+   * if that could not be done. Without this, no rematch can be offered.
+   */
+  readonly rematch?: (game: GameRecord) => Promise<string | undefined>;
   /** A player's preferences, for claiming a threefold repetition for them (P2-23); lila's defaults if absent. */
   readonly preferencesOf?: (userId: string) => Promise<Preferences>;
 }
@@ -107,6 +112,8 @@ interface Entry {
   deciding: Promise<void>;
   /** Whether both players' preferences allow takebacks, as last read (P2-25). */
   takebacks: boolean;
+  /** Held in memory only, like the other offers (P3-15). */
+  rematch: Rematch;
 }
 
 // D-01: a move is saved within 30 seconds, the delay lila's GameProxy uses.
@@ -126,6 +133,7 @@ export class GameService {
   readonly #bus: GameBus;
   readonly #saveDelayMs: number;
   readonly #pairedAbort: GameServiceOptions['pairedAbort'];
+  readonly #rematch: GameServiceOptions['rematch'];
   readonly #preferencesOf: ((userId: string) => Promise<Preferences>) | undefined;
   readonly #games = new Map<string, Entry>();
   readonly #startedAt: number;
@@ -142,6 +150,7 @@ export class GameService {
     this.#saveDelayMs = options.saveDelayMs ?? SAVE_DELAY_MS;
     this.#preferencesOf = options.preferencesOf;
     this.#pairedAbort = options.pairedAbort;
+    this.#rematch = options.rematch;
     this.#startedAt = this.#time.now();
     this.#loaded = new Promise(resolve => {
       this.#resolveLoaded = resolve;
@@ -317,6 +326,7 @@ export class GameService {
       saving: Promise.resolve(),
       deciding: Promise.resolve(),
       takebacks: true,
+      rematch: {},
       unpublished: [],
     };
     this.#games.set(game.id, entry);
@@ -341,6 +351,8 @@ export class GameService {
         entry.sockets[colour].delete(socket);
         if (entry.sockets[colour].size === 0) {
           entry.offlineSince[colour] = this.#time.now();
+          // An offer stands only while its maker is there to play.
+          if (entry.rematch.offer === colour) this.#rematchChanged(entry, {});
           this.#sendTo(entry, other(colour), { t: 'opponent', ...this.#statusOf(entry, colour) });
         }
         this.#forgetIfDone(entry);
@@ -469,6 +481,11 @@ export class GameService {
         });
         break;
       }
+      case 'rematch': {
+        if (message.yes) this.#wantsRematch(entry, colour, socket);
+        else if (entry.rematch.offer !== undefined) this.#rematchChanged(entry, {});
+        break;
+      }
       case 'moretime': {
         const receiver = game.moreTime(colour, now);
         if (receiver === undefined) {
@@ -520,6 +537,44 @@ export class GameService {
       const ending = claimed ? game.claimThreefold(now) : undefined;
       if (ending !== undefined) this.#finish(entry, ending);
     });
+  }
+
+  // The rematch button (P3-15): the first press offers, the opponent's accepts, as in lila. Both are then
+  // connected, so the new game's first-move timer never starts against someone who has left.
+  #wantsRematch(entry: Entry, colour: Colour, socket: PlayerSocket): void {
+    const { game } = entry;
+    const rematch = this.#rematch;
+    // Queued, so that nothing said while a rematch is being set up can start a second.
+    entry.deciding = entry.deciding.then(async () => {
+      if (entry.rematch.gameId !== undefined) {
+        socket.send({ t: 'rematch', ...entry.rematch });
+        return;
+      }
+      const opponentHere = entry.sockets[other(colour)].size > 0;
+      if (rematch === undefined || game.status !== 'finished' || game.pool === undefined || !opponentHere) {
+        socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
+        return;
+      }
+      if (entry.rematch.offer !== other(colour)) {
+        this.#rematchChanged(entry, { offer: colour });
+        return;
+      }
+      let gameId: string | undefined;
+      try {
+        gameId = await rematch(game.toRecord());
+      } catch (error) {
+        this.#log.error('a rematch failed', { game: game.id, ...errorFields(error) });
+      }
+      this.#rematchChanged(entry, gameId === undefined ? {} : { gameId });
+      if (gameId === undefined) socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
+    });
+  }
+
+  #rematchChanged(entry: Entry, rematch: Rematch): void {
+    // Once there is a new game, an offer withdrawn or lapsed late changes nothing.
+    if (entry.rematch.gameId !== undefined) return;
+    entry.rematch = rematch;
+    this.#broadcast(entry, { t: 'rematch', ...rematch });
   }
 
   // Both players hear of an offer made, answered or lapsed. Offers are not saved: they live with the game in
@@ -647,7 +702,12 @@ export class GameService {
 
   #state(entry: Entry, colour: Colour): ServerMessage {
     const view = entry.game.view(this.#time.now());
-    const game: GameView = entry.takebacks ? view : { ...view, takebacks: false };
+    const { rematch } = entry;
+    const game: GameView = {
+      ...view,
+      ...(entry.takebacks ? {} : { takebacks: false as const }),
+      ...(rematch.offer === undefined && rematch.gameId === undefined ? {} : { rematch }),
+    };
     return { t: 'state', you: colour, game, opponent: this.#statusOf(entry, other(colour)) };
   }
 

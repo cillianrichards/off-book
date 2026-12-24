@@ -86,6 +86,14 @@ export interface GameView {
   readonly takebackOffer?: Colour;
   /** Set when a player's preferences rule takebacks out of this game, as lila's do (P2-25). */
   readonly takebacks?: false;
+  /** What stands about a rematch, once the game has finished (P3-15). */
+  readonly rematch?: Rematch;
+}
+
+/** The player offering a rematch, then the game it became. */
+export interface Rematch {
+  readonly offer?: Colour;
+  readonly gameId?: string;
 }
 
 export type ClientMessage =
@@ -106,6 +114,8 @@ export type ClientMessage =
   | { readonly t: 'moretime' }
   /** The takeback button (P2-25): proposes one, or accepts the opponent's; `yes: false` withdraws or declines. */
   | { readonly t: 'takeback'; readonly yes: boolean }
+  /** The rematch button (P3-15): offers one, or accepts the opponent's; `yes: false` withdraws or declines. */
+  | { readonly t: 'rematch'; readonly yes: boolean }
   /** Asks for the whole game again, as a client does when the plies it was sent skip one (P2-09). */
   | { readonly t: 'resync' }
   /** Claims the game from an opponent who has left it (P2-10). */
@@ -165,6 +175,8 @@ export type ServerMessage =
       readonly lastDrawOffer?: Partial<Record<Colour, number>>;
       readonly takeback?: Colour;
     }
+  /** What stands about a rematch now, sent to both whenever it changes; with a `gameId`, both go there (P3-15). */
+  | ({ readonly t: 'rematch' } & Rematch)
   /** A player gave their opponent more time (P2-24): who got it, how much, and the clocks now. */
   | {
       readonly t: 'moretime';

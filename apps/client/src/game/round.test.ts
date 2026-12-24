@@ -201,3 +201,14 @@ test('drops a pending move the server already has when the connection comes back
   assert.deepEqual(back.effects, []);
   assert.deepEqual(positionOf(back.round).moves, ['e4']);
 });
+
+test('a rematch offer is kept with the game, and an agreed rematch sends the player to it (P3-15)', () => {
+  const finished = state({ status: 'finished', result: '1-0', termination: 'resign' });
+  const offered = applyMessage(finished, { t: 'rematch', offer: 'black' });
+  assert.deepEqual(offered.round.game.rematch, { offer: 'black' });
+  assert.deepEqual(offered.effects, []);
+  const withdrawn = applyMessage(offered.round, { t: 'rematch' });
+  assert.deepEqual(withdrawn.round.game.rematch, {});
+  const agreed = applyMessage(offered.round, { t: 'rematch', gameId: 'wxyz5678' });
+  assert.deepEqual(agreed.effects, [{ type: 'goTo', gameId: 'wxyz5678' }]);
+});

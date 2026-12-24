@@ -29,6 +29,7 @@ import {
 } from './history.ts';
 import { canAbort } from './controls.ts';
 import { GameControls } from './GameControls.tsx';
+import { RematchControls } from './RematchControls.tsx';
 import { Reveal } from './Reveal.tsx';
 import { HistoryControls, YourMove } from './HistoryControls.tsx';
 import { MaterialDiff } from './Material.tsx';
@@ -82,6 +83,7 @@ export function GamePage({ id }: { readonly id: string }) {
     for (const effect of effects) {
       if (effect.type === 'sound') play(effect.sound);
       else if (effect.type === 'send') connection.current?.send(effect.message);
+      else if (effect.type === 'goTo') location.assign(`/${effect.gameId}`);
       // A player looking back has no premove: it was dropped when they stepped back.
       else if (board.current !== undefined && !isLookingBack(latestHistory.current, next)) {
         // The board must show the opponent's move before a premove can be played on it.
@@ -125,6 +127,21 @@ export function GamePage({ id }: { readonly id: string }) {
     connection.current = opened;
     return () => opened.close();
   }, [id, update, run, showHistory]);
+
+  // A rematch offer stands only while its maker is looking, since accepting it starts their timer (P3-15).
+  useEffect(() => {
+    const onHide = () => {
+      const current = latest.current;
+      if (
+        document.visibilityState === 'hidden' &&
+        current !== undefined &&
+        current.game.rematch?.offer === current.you
+      )
+        connection.current?.send({ t: 'rematch', yes: false });
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, []);
 
   // Arrow keys step through the moves, as in lila, unless the player is typing somewhere.
   useEffect(() => {
@@ -295,6 +312,7 @@ export function GamePage({ id }: { readonly id: string }) {
       </div>
       <aside className="game-side">
         {result !== undefined && <Result gameId={round.game.id} result={result} />}
+        <RematchControls round={round} send={message => connection.current?.send(message)} />
         <MoveList
           initialFen={round.game.initialFen}
           moves={liveMoves}
