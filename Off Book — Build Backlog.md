@@ -110,7 +110,7 @@ Exit test: pool v1 is published, with every band intended for launch clearing D-
 
 **Pairing state machine**
 
-- [ ] **P3-06 Pairing schema.** Players, band, positions drawn, redraw used per player, state and timer deadlines; consecutive aborts on `User`. *Needs D-03.*
+- [x] **P3-06 Pairing schema.** Players, band, positions drawn, redraw used per player, state and timer deadlines; consecutive aborts on `User`. *Needs D-03.* Built 24 December 2026: `pairing` and `pairing_draw`, with a store in PostgreSQL and in memory under one contract. Nothing calls it until P3-07 and P3-09.
 - [ ] **P3-07 Transition function.** The twelve transitions as a pure function from state and event to new state and effects. Clients send intents only.
 - [ ] **P3-08 Transition tests.** One test per row of the table, plus property tests: every pairing ends Finished or Aborted, never more than three positions, and redraws never add to the abort count.
 - [ ] **P3-09 First-move timers.** White's, then Black's, restarted on every redraw; deadlines persisted so a restart resumes them. Expiry counts an abort against the player who did not move.
@@ -219,7 +219,7 @@ Settle D-01, D-02 and the outbox half of D-03 at the start of Phase 2 (P2-00); e
 
 - [x] **D-01 Live game state.** Decided 8 November 2026: in memory in the one server process, as lila does, with no Redis. A game is saved to PostgreSQL when its status changes and otherwise within 30 seconds of a move, so a crash can lose up to 30 seconds of moves, as on Lichess (P2-08).
 - [x] **D-02 When `Game` is written.** Decided 8 November 2026: when the game starts, then updated while it is live, with its moves and each side's clock history on the row, as lila keeps them on its game document. There is no table of moves, and no PGN file or Blob Storage, because PGN is built from the row (P2-12).
-- [ ] **D-03 Missing entities.** The state machine persists pairings and timers on every transition, but the data model has no `Pairing`, which P3-06 settles. The outbox half was decided on 8 November 2026: there is no outbox, as in lila (P2-11).
+- [x] **D-03 Missing entities.** The state machine persists pairings and timers on every transition, but the data model has no `Pairing`, which P3-06 settled on 24 December 2026. The outbox half was decided on 8 November 2026: there is no outbox, as in lila (P2-11).
 - [x] **D-04 Pairing before the lobby.** Decided 29 October 2026: challenge links pair players until the lobby exists, first with a starting FEN (P2-13), then with band and side (P3-12).
 
 **Numbers to set**

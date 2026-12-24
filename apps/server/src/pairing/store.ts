@@ -1,0 +1,42 @@
+// Pairings as kept (P3-06): PostgreSQL in the live server, memory in tests, one contract
+// (testing/pairings-contract.ts).
+
+import type { ClockSettings } from '@off-book/protocol';
+
+export type Band = 'balanced' | 'better' | 'worse';
+export type PairingState = 'revealed' | 'whiteMoved' | 'playing' | 'finished' | 'aborted';
+
+export interface PairedPlayer {
+  readonly userId: string;
+  readonly band: Band;
+  readonly redrawUsed: boolean;
+}
+
+export interface Draw {
+  readonly positionId: string;
+  /** Who has White in this position. */
+  readonly whiteId: string;
+}
+
+export interface Pairing {
+  readonly id: string;
+  /** In no order of colour, which can change with each draw. */
+  readonly players: readonly [PairedPlayer, PairedPlayer];
+  readonly clock: ClockSettings;
+  readonly state: PairingState;
+  /** The original position, then each redraw; the last is the one being played. */
+  readonly draws: readonly Draw[];
+  /** Epoch milliseconds, while a first move is awaited; otherwise null. */
+  readonly firstMoveDeadline: number | null;
+  readonly createdAt: number;
+}
+
+export interface PairingStore {
+  /** Saves a new pairing; `duplicateId` if its id is taken, so the caller can pick another. */
+  insert(pairing: Pairing): Promise<'inserted' | 'duplicateId'>;
+  /** Saves a pairing's latest state. Draws are only ever added. */
+  update(pairing: Pairing): Promise<void>;
+  load(id: string): Promise<Pairing | undefined>;
+  /** Every pairing not yet finished or aborted, oldest first, to resume after a restart. */
+  loadLive(): Promise<Pairing[]>;
+}
