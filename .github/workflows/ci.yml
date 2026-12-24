@@ -146,6 +146,14 @@ jobs:
         run: |
           set -a; . ./.env.example; set +a
           OFF_BOOK_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @off-book/server test:postgres
+      # P3-04: the published pool loads into the version of PostgreSQL that Azure runs.
+      - name: Seed the database, with pool v1 from its release
+        run: |
+          set -a; . ./.env.example; set +a
+          pnpm db:seed
+          count=$(psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align \
+            --command 'select count(*) from position where pool_version = 1')
+          test "$count" -eq 18216
       - name: Show the database log on failure
         if: failure()
         run: docker compose logs db

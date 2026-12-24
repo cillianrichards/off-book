@@ -1,10 +1,10 @@
 // The development seed (P2-20): test users to sign in as, and a fixture of starting positions for local
-// games before any pool is published. Only ever for a local stack: `pnpm db:seed` refuses any other
+// games until challenges draw from the pool (P3-12). Only ever for a local stack: `pnpm db:seed` refuses any other
 // database, and the positions are offered only where the development sign-in is (P2-02).
 //
 // The fixture is `db/seed/positions.json`, made by `apps/client/scripts/make-fixture.ts` from the opening
-// lines in `db/seed/lines.json`, scored as the pool scores positions. Once P3-04 publishes pool v1, the
-// seed loads that too, through P3-04's loader.
+// lines in `db/seed/lines.json`, scored as the pool scores positions. The seed also loads pool v1,
+// through P3-04's loader.
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';

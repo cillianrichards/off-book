@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import pg from 'pg';
 
-import { loadPool, readPool, type ReadFile, RELEASES } from './catalogue/index.ts';
+import { fromRelease, loadPool, readPool } from './catalogue/index.ts';
 
 const [versionText = '', flag, directory] = process.argv.slice(2);
 const version = Number(versionText);
@@ -24,17 +24,11 @@ if (url === undefined || url === '') {
   process.exit(1);
 }
 
-const fromRelease: ReadFile = async name => {
-  const response = await fetch(`${RELEASES}/pool-v${version}/${name}`);
-  if (!response.ok) throw new Error(`Cannot download ${name}: HTTP ${response.status}.`);
-  return new Uint8Array(await response.arrayBuffer());
-};
-
 const db = new pg.Pool({ connectionString: url });
 try {
   const pool = await readPool(
     version,
-    directory === undefined ? fromRelease : name => readFile(join(directory, name)),
+    directory === undefined ? fromRelease(version) : name => readFile(join(directory, name)),
   );
   const loaded = await loadPool(db, pool);
   console.log(

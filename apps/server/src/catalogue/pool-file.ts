@@ -34,6 +34,15 @@ export type ReadFile = (name: string) => Promise<Uint8Array>;
 
 export class PoolRefused extends Error {}
 
+/** Reads a version's files from its GitHub release, the pool's record. */
+export const fromRelease =
+  (version: number, get: typeof fetch = fetch): ReadFile =>
+  async name => {
+    const response = await get(`${RELEASES}/pool-v${version}/${name}`);
+    if (!response.ok) throw new Error(`Cannot download ${name}: HTTP ${response.status}.`);
+    return new Uint8Array(await response.arrayBuffer());
+  };
+
 const object = (value: unknown, what: string): Record<string, unknown> => {
   if (typeof value !== 'object' || value === null || Array.isArray(value))
     throw new PoolRefused(`${what} is not an object.`);

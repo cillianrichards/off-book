@@ -120,7 +120,7 @@ cp .env.example .env     # DATABASE_URL for the local database
 pnpm db:up               # start it and apply every migration
 pnpm db:check            # migrations applied, tables present, versions immutable (needs bash: Git Bash on Windows)
 pnpm db:reset            # wipe it and start again, empty and migrated
-pnpm db:seed             # add the test users Alice, Bob, Carol and Dave (needs DATABASE_URL set; safe to rerun)
+pnpm db:seed             # add the test users Alice, Bob, Carol and Dave, and load pool v1 from its release (needs DATABASE_URL; safe to rerun)
 docker compose down      # stop it, keeping its data
 ```
 

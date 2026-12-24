@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, test } from 'node:test';
 
-import { PoolRefused, readPool } from './pool-file.ts';
+import { fromRelease, PoolRefused, readPool } from './pool-file.ts';
 
 const POSITION = {
   fen: '4k3/4p3/8/8/8/8/8/4K3 b - - 0 1',
@@ -48,4 +48,17 @@ describe('a published pool', () => {
       await assert.rejects(readPool(1, read), PoolRefused);
     });
   }
+});
+
+describe('a release', () => {
+  test('is read from its tag, and a missing file is an error', async () => {
+    const asked: string[] = [];
+    const get = (async (url: string) => {
+      asked.push(url);
+      return new Response('x', { status: url.endsWith('missing') ? 404 : 200 });
+    }) as typeof fetch;
+    assert.deepEqual(await fromRelease(2, get)('file'), new TextEncoder().encode('x'));
+    assert.match(asked[0] ?? '', /\/releases\/download\/pool-v2\/file$/);
+    await assert.rejects(fromRelease(2, get)('missing'), /HTTP 404/);
+  });
 });

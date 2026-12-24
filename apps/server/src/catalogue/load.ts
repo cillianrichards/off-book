@@ -10,6 +10,12 @@ export type Loaded = 'loaded' | 'alreadyPresent';
 const BATCH = 5000;
 const UNIQUE_VIOLATION = '23505';
 
+/** Whether a version is already in the database, so that it need not be downloaded again. */
+export async function hasPool(db: Pool, version: number): Promise<boolean> {
+  const { rowCount } = await db.query('select 1 from pool_version where version = $1', [version]);
+  return rowCount === 1;
+}
+
 export async function loadPool(db: Pool, { manifest, positions }: PublishedPool): Promise<Loaded> {
   const client = await db.connect();
   try {
