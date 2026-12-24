@@ -10,3 +10,10 @@ export {
   readPool,
   type ReadFile,
 } from './pool-file.ts';
+export {
+  type Catalogue,
+  type CataloguePosition,
+  type PoolBand,
+  PostgresCatalogue,
+  UNBALANCED_FROM_CP,
+} from './draw.ts';

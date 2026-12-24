@@ -56,6 +56,22 @@ export function pairingsContract(store: () => PairingStore, fixtures: () => Fixt
     );
   });
 
+  test('lists a player’s latest positions, newest first, aborted ones included', async () => {
+    const { users, positions } = fixtures();
+    // Newer than every pairing the tests above made.
+    await store().insert({
+      ...make('pairing5', 9000),
+      state: 'aborted',
+      firstMoveDeadline: null,
+      draws: [
+        { positionId: positions[1], whiteId: users[0] },
+        { positionId: positions[2], whiteId: users[1] },
+      ],
+    });
+    assert.deepEqual(await store().recentPositions(users[1], 2), [positions[2], positions[1]]);
+    assert.deepEqual(await store().recentPositions('nobody', 2), []);
+  });
+
   test('refuses a redraw of a position already drawn', async () => {
     const saved = make('pairing4');
     await store().insert(saved);

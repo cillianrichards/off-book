@@ -26,6 +26,14 @@ export class MemoryPairingStore implements PairingStore {
     return structuredClone(this.#pairings.get(id));
   }
 
+  async recentPositions(userId: string, limit: number): Promise<string[]> {
+    return [...this.#pairings.values()]
+      .filter(pairing => pairing.players.some(player => player.userId === userId))
+      .toSorted((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id))
+      .flatMap(pairing => pairing.draws.map(draw => draw.positionId).toReversed())
+      .slice(0, limit);
+  }
+
   async loadLive(): Promise<Pairing[]> {
     return structuredClone(
       [...this.#pairings.values()]

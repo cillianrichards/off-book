@@ -127,6 +127,16 @@ export class PostgresPairingStore implements PairingStore {
     return rows[0] === undefined ? undefined : pairing(rows[0]);
   }
 
+  async recentPositions(userId: string, limit: number): Promise<string[]> {
+    const { rows } = await this.#pool.query<{ position_id: string }>(
+      `select position_id::text from pairing_draw join pairing on pairing.id = pairing_id
+       where first_id = $1 or second_id = $1
+       order by created_at desc, pairing.id, number desc limit $2`,
+      [userId, limit],
+    );
+    return rows.map(row => row.position_id);
+  }
+
   async loadLive(): Promise<Pairing[]> {
     const { rows } = await this.#pool.query<Row>(
       `${SELECT} where state not in ('finished', 'aborted') group by pairing.id order by created_at`,

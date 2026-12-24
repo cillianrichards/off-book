@@ -37,6 +37,11 @@ export interface PairingStore {
   /** Saves a pairing's latest state. Draws are only ever added. */
   update(pairing: Pairing): Promise<void>;
   load(id: string): Promise<Pairing | undefined>;
+  /**
+   * The ids of the last `limit` positions a player has been shown, latest first, whether or not the game
+   * was then aborted.
+   */
+  recentPositions(userId: string, limit: number): Promise<string[]>;
   /** Every pairing not yet finished or aborted, oldest first, to resume after a restart. */
   loadLive(): Promise<Pairing[]>;
 }

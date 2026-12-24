@@ -93,7 +93,7 @@ Players post seeks to a lobby (time control, eval band, opponent rating range) a
 - **Opponent range:** disabled at launch to protect liquidity. When enabled, a seek is visible only to players inside its range.
 - **Lobby before queue:** a seek lobby shows what is actually available. A player's band and side are a preference, not a filter: the priority is a game against a human. Pair exact matches first; once a seek has waited, pair it with any other waiting seek, using the requested band when the two are compatible and the Balanced band when they are not. Reveal, redraw and abort let either player decline the result.
 - **Reveal and abort:** once paired, both players see the position and its eval. Either may abort before making their first move; the game is then unrated and recorded as aborted. Each player has one redraw per pairing: their first abort keeps the same opponent and draws a new position from the same band. Any abort after both redraws are used, or a player's second abort, returns both players to the lobby. After three consecutive aborts a player must play their next game; redraws do not count towards this limit.
-- **Draw:** sample from the band, excluding positions either player has had recently, so the pool cannot be memorised quickly. A player has had a position once it has been revealed to them, whether or not the game was then aborted, and a redraw never returns a position already drawn in that pairing.
+- **Draw:** sample from the band, excluding the last 300 positions each player has had, so the pool cannot be memorised quickly. A player has had a position once it has been revealed to them, whether or not the game was then aborted, and a redraw never returns a position already drawn in that pairing.
 - **Mini-matches:** an optional `match_id` groups two games from the same position with colours reversed. The schema supports it even if the product does not yet.
 - **Pair throttling:** repeated pairings between the same two accounts are rate-limited.
 
@@ -270,7 +270,7 @@ Build the riskiest part first. Whether a pool exists at all is the one question 
 
 **Decided (22 December 2026):** published pool data is CC0-1.0, in the spirit of openness, as Lichess releases its open database; the code stays AGPL-3.0-or-later. Each manifest states the licence. Staging gets its pool from a job run by hand (P3-16).
 
-**Decided (24 December 2026):** a position a player has seen counts as one they have had, even if the game was aborted, so the draw excludes it like any other. They have had time to study it and its eval, and it is also the simpler rule: aborted games are recorded, so nothing needs filtering out. A redraw never returns a position already drawn in that pairing. How long "recently" lasts is still open (D-05).
+**Decided (24 December 2026):** a position a player has seen counts as one they have had, even if the game was aborted, so the draw excludes it like any other. They have had time to study it and its eval, and it is also the simpler rule: aborted games are recorded, so nothing needs filtering out. A redraw never returns a position already drawn in that pairing. How long "recently" lasts was settled later the same day.
 
 **Decided (24 December 2026):** a pairing is kept in two tables, `pairing` and `pairing_draw` (P3-06, settling D-03). Its players are not stored as White and Black, since colour can change with each position drawn; each draw says who has White. Consecutive aborts stay on `users`.
 
@@ -279,6 +279,8 @@ Build the riskiest part first. Whether a pool exists at all is the one question 
 **Decided (24 December 2026):** a pairing whose game in play is aborted because its clock ran out while the server was down ends as Aborted, charging neither player. The outage is not their fault.
 
 **Decided (24 December 2026):** each player has 30 seconds for their first move (D-05), as Lichess gives in rapid games outside tournaments; players are not meant to spend long analysing before they play. A first-move deadline that passed while the server was down starts again in full, charging nobody (P3-09).
+
+**Decided (24 December 2026):** the draw leaves out the last 300 positions each player has had (D-05): a month at ten games a day, counted in positions rather than days. Positions are matched by FEN, so a new pool version does not bring one back (P3-11).
 
 1. **How long before a seek widens?** Too short and nobody gets the band they asked for; too long and the second player online leaves before the first is matched.
 2. **How do you concentrate players in time?** With one time control and no engine opponents, the number of people online at the same moment decides everything. Scheduled sessions, arenas or notifications when someone is seeking are the usual levers.
