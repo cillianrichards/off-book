@@ -927,3 +927,15 @@ h1 {
 .pool-eval p {
   margin: 0.25rem 0;
 }
+
+/* The reveal of a game from the pool, above the board until both players have moved (P3-14). */
+.reveal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.reveal p {
+  margin: 0;
+}

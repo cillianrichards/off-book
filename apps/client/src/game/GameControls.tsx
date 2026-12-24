@@ -72,7 +72,8 @@ export function GameControls({
         </div>
       )}
       <div className="game-controls" role="group" aria-label="Game actions">
-        {canAbort(round) ? (
+        {/* A game from the pool is aborted from the reveal panel, which says what that costs (P3-14). */}
+        {canAbort(round) && round.game.pool === undefined ? (
           <button type="button" className="button" onClick={() => send({ t: 'abort' })}>
             Abort
           </button>

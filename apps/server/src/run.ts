@@ -24,6 +24,7 @@ import {
   SignIn,
 } from './accounts/index.ts';
 import { challengePairings } from './challenge-pairings.ts';
+import { revealRoutes } from './reveal.ts';
 import { Bus } from './bus.ts';
 import { challengeRoutes, Challenges, PostgresChallengeStore } from './challenges/index.ts';
 import { type GameEvent, GameService, PostgresGameStore } from './game/index.ts';
@@ -142,6 +143,13 @@ export async function run(options: RunOptions): Promise<void> {
       }),
       challengeRoutes(challenges, authenticate, publicUrl),
       positionRoutes(position),
+      revealRoutes({
+        games,
+        pairings,
+        consecutiveAborts: userIds => accounts.consecutiveAborts(userIds),
+        authenticate,
+        time: realTime,
+      }),
     ],
     handleOf: async userId => (await accounts.userById(userId))?.handle,
     publicUrl,

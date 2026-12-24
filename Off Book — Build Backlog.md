@@ -113,7 +113,7 @@ Exit test: pool v1 is published, with every band intended for launch clearing D-
 - [x] **P3-07 Transition function.** The table's transitions as a pure function from state and event to new state and effects. Clients send intents only. Built 24 December 2026: `transition` and `startPairing` in the pairing module, with the last two rows as a return-to-lobby effect. Nothing in the server calls it yet. A thirteenth transition, playing to aborted after an outage, was added the same day.
 - [x] **P3-08 Transition tests.** One test per row of the table, plus property tests: every pairing ends Finished or Aborted, never more than three positions, and redraws never add to the abort count. Built 24 December 2026: the property tests try every sequence of events from a new pairing, for each starting abort count, rather than sampling at random.
 - [x] **P3-09 First-move timers.** The side to move's in the position, then the other's, restarted on every redraw; deadlines persisted so a restart resumes them. Expiry counts an abort against the player who did not move. Built 24 December 2026: `PairingService`, with 30-second timers, and the abort counts kept by `accounts`. The server does not run it until P3-12 gives it games.
-- [ ] **P3-10 Abort limit.** At three consecutive aborts the abort control is disabled, but an unused redraw still works. Any finished game resets both players' counters.
+- [x] **P3-10 Abort limit.** At three consecutive aborts the abort control is disabled, but an unused redraw still works. Any finished game resets both players' counters.
 - [x] **P3-11 Position draw.** Sample from the band in the current pool version, excluding positions either player has had within the exclusion window. In Balanced, colour is a fair coin independent of the position (D-13). Built 24 December 2026: `drawPosition` in the pairing module and `PostgresCatalogue` in the catalogue, the window being each player's last 300 positions.
 
 **Games from the pool, built in this order**
@@ -125,7 +125,7 @@ Exit test: pool v1 is published, with every band intended for launch clearing D-
 
 **Client**
 
-- [ ] **P3-14 Reveal screen.** Position, eval, the player's side, redraw and abort with the allowance left, first-move countdown. After a redraw, both players are moved to the new game, which has its own id. The abort button is disabled at the limit, which completes P3-10.
+- [x] **P3-14 Reveal screen.** Position, eval, the player's side, redraw and abort with the allowance left, first-move countdown. After a redraw, both players are moved to the new game, which has its own id. The abort button is disabled at the limit, which completes P3-10. Built 24 December 2026: checked with two players in headless Chrome, not yet on a phone.
 - [ ] **P3-15 Rematch.** Offered and accepted from the result screen, as on Lichess: a new game between the same two players from the same starting FEN, with colours swapped (D-20). It has no reveal or redraw, since both have seen the position, but the first-move timers still apply. It is exempt from the recent-position exclusion (P3-11), and in a rated game each player's offset follows their new side. Each game is rated on its own, as on Lichess, so a pair with swapped results leaves both ratings within a point or so of where they began, not exactly there; that drift is accepted. Comes last, since the exit test does not need it. It first needs a rule for how a rematch enters the pairing state machine, which has no way to start a pairing without a redraw.
 
 ## Phase 4 — Calibration and ratings

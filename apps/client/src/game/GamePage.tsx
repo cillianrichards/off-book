@@ -10,6 +10,9 @@ import type { Api } from '@lichess-org/chessground/api';
 import type { Key, MoveMetadata } from '@lichess-org/chessground/types';
 import type { Colour, Promotion as Piece, Square } from '@off-book/rules';
 
+import type { PositionView, RevealView } from '@off-book/protocol';
+
+import { getJson } from '../api.ts';
 import { usePlayers } from '../players.ts';
 import { Board } from './Board.tsx';
 import {
@@ -24,7 +27,9 @@ import {
   stepForKey,
   viewedPly,
 } from './history.ts';
+import { canAbort } from './controls.ts';
 import { GameControls } from './GameControls.tsx';
+import { Reveal } from './Reveal.tsx';
 import { HistoryControls, YourMove } from './HistoryControls.tsx';
 import { MaterialDiff } from './Material.tsx';
 import { materialOf } from './material.ts';
@@ -177,6 +182,34 @@ export function GamePage({ id }: { readonly id: string }) {
     [send],
   );
 
+  // A game from the pool: the facts for the reveal, asked for again whenever a move is made or the game ends.
+  const [reveal, setReveal] = useState<{ view: RevealView; receivedAt: number } | undefined>(undefined);
+  const [evalCp, setEvalCp] = useState<number | undefined>(undefined);
+  const positionId = round?.game.pool?.positionId;
+  const ply = round?.game.ply;
+  const gameStatus = round?.game.status;
+
+  useEffect(() => {
+    if (positionId === undefined) return;
+    void getJson<PositionView>(`/api/positions/${positionId}`).then(answer => {
+      if (answer.status === 200) setEvalCp(answer.body?.evalCp);
+    });
+  }, [positionId]);
+
+  useEffect(() => {
+    if (positionId === undefined || ply === undefined || ply > 2) return () => {};
+    let stale = false;
+    void getJson<RevealView>(`/api/games/${id}/pairing`).then(answer => {
+      if (stale || answer.status !== 200 || answer.body === undefined) return;
+      // A redraw replaces the game: both players move on to the new one.
+      if (gameStatus === 'aborted' && answer.body.gameId !== id) location.replace(`/${answer.body.gameId}`);
+      else setReveal({ view: answer.body, receivedAt: performance.now() });
+    });
+    return () => {
+      stale = true;
+    };
+  }, [id, positionId, ply, gameStatus]);
+
   const position = useMemo(
     () => (round === undefined ? undefined : positionAt(round, viewedPly(history, round))),
     [round, history],
@@ -210,6 +243,17 @@ export function GamePage({ id }: { readonly id: string }) {
   return (
     <div className="game">
       <div className={isLookingBack(history, round) ? 'game-board looking-back' : 'game-board'}>
+        {round.game.pool !== undefined && round.game.status === 'started' && round.game.ply < 2 && (
+          <Reveal
+            you={round.you}
+            band={round.game.pool.bands[round.you]}
+            evalCp={evalCp}
+            reveal={reveal?.view}
+            receivedAt={reveal?.receivedAt ?? 0}
+            canAbort={canAbort(round)}
+            onAbort={() => connection.current?.send({ t: 'abort' })}
+          />
+        )}
         <Player
           name={names[round.game.players[opponent]] ?? '…'}
           colour={opponent}

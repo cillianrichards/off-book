@@ -34,6 +34,7 @@ const game = (overrides: Partial<GameView> = {}): GameView => ({
 
 describe('the game page’s parts', () => {
   let vite: ViteDevServer;
+  let Reveal: typeof import('./Reveal.tsx').Reveal;
   let MoveList: typeof import('./MoveList.tsx').MoveList;
   let Promotion: typeof import('./Promotion.tsx').Promotion;
   let Clock: typeof import('./Clock.tsx').Clock;
@@ -49,6 +50,7 @@ describe('the game page’s parts', () => {
     ({ Promotion } = (await vite.ssrLoadModule(
       '/src/game/Promotion.tsx',
     )) as typeof import('./Promotion.tsx'));
+    ({ Reveal } = (await vite.ssrLoadModule('/src/game/Reveal.tsx')) as typeof import('./Reveal.tsx'));
     ({ Clock } = (await vite.ssrLoadModule('/src/game/Clock.tsx')) as typeof import('./Clock.tsx'));
     ({ Result } = (await vite.ssrLoadModule('/src/game/Result.tsx')) as typeof import('./Result.tsx'));
     ({ GameControls } = (await vite.ssrLoadModule(
@@ -104,6 +106,34 @@ describe('the game page’s parts', () => {
     assert.match(answering, /Your opponent offers a draw.*>Accept<.*>Decline</);
     assert.doesNotMatch(answering, /Offer draw/);
     assert.match(playing, />Offer draw</);
+  });
+
+  test('the reveal shows the eval, the side, the countdown and the abort allowance (P3-14)', () => {
+    const render = (abortsLeft: number, canAbort = true) =>
+      renderToStaticMarkup(
+        createElement(Reveal, {
+          you: 'black',
+          band: 'better',
+          evalCp: -150,
+          reveal: {
+            gameId: 'abcd1234',
+            firstMove: { colour: 'black', msLeft: 30_000 },
+            redrawAvailable: false,
+            abortsLeft,
+          },
+          receivedAt: performance.now(),
+          canAbort,
+          onAbort: () => {},
+        }),
+      );
+    const html = render(2);
+    assert.match(html, /You are Black, with the better side/);
+    assert.match(html, /<strong>-1.50<\/strong>/);
+    assert.match(html, /Make your first move: <strong>30 s<\/strong>/);
+    assert.match(html, /<button type="button" class="button">Abort game<\/button>/);
+    assert.match(html, /2 aborts left/);
+    assert.match(render(0), /disabled="">Abort game</);
+    assert.doesNotMatch(render(2, false), /<button/);
   });
 
   test('the move list numbers from the FEN and marks the latest move', () => {

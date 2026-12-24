@@ -205,6 +205,18 @@ export interface ChallengeView {
   readonly gameId?: string;
 }
 
+/** What a player of a game from the pool needs while first moves are awaited (P3-14). */
+export interface RevealView {
+  /** The game the pairing is playing, or last played: after a redraw, not the one asked about. */
+  readonly gameId: string;
+  /** Who must make their first move, and how long they have left; null once neither is awaited. */
+  readonly firstMove: { readonly colour: Colour; readonly msLeft: number } | null;
+  /** Whether the asking player's abort would draw a new position, against the same opponent. */
+  readonly redrawAvailable: boolean;
+  /** How many more games in a row they may abort. */
+  readonly abortsLeft: number;
+}
+
 /** A player as others see them. */
 export interface PlayerView {
   readonly id: string;

@@ -8,6 +8,7 @@ import type { ChallengeView, GameView } from '@off-book/protocol';
 import { Bus } from '../bus.ts';
 import type { Catalogue, PoolBand } from '../catalogue/index.ts';
 import { challengePairings } from '../challenge-pairings.ts';
+import { revealRoutes } from '../reveal.ts';
 import { type GameEvent, GameService } from '../game/index.ts';
 import { silentLog } from '../log.ts';
 import { connectPairings, pairingGames, PairingService } from '../pairing/index.ts';
@@ -82,7 +83,16 @@ describe('challenge links', () => {
       games,
       authenticate: testAuthenticate,
       log: silentLog,
-      routes: [challengeRoutes(challenges, testAuthenticate, PUBLIC)],
+      routes: [
+        challengeRoutes(challenges, testAuthenticate, PUBLIC),
+        revealRoutes({
+          games,
+          pairings,
+          consecutiveAborts: async () => new Map([['bob', 3]]),
+          authenticate: testAuthenticate,
+          time,
+        }),
+      ],
     });
     base = `http://127.0.0.1:${server.port}`;
   });
@@ -193,6 +203,23 @@ describe('challenge links', () => {
       assert.deepEqual(started.players, players, band);
       assert.deepEqual(started.pool?.bands, { white: 'worse', black: 'better' });
     }
+  });
+
+  test('gives each player of the game, and nobody else, what the reveal needs (P3-14)', async () => {
+    const gameId = await accept(await make({ clock: TEN, band: 'balanced' }));
+    const reveal = (user?: string) =>
+      fetch(`${base}/api/games/${gameId}/pairing`, {
+        headers: user === undefined ? {} : { 'x-test-user': user },
+      });
+    assert.equal((await reveal()).status, 404);
+    assert.equal((await reveal('carol')).status, 404);
+    // The position is Black to move; Bob is Black, and has used up his aborts but not his redraw.
+    assert.deepEqual(await (await reveal('bob')).json(), {
+      gameId,
+      firstMove: { colour: 'black', msLeft: 30_000 },
+      redrawAvailable: true,
+      abortsLeft: 0,
+    });
   });
 
   test('a cancelled or lapsed challenge cannot be accepted', async () => {

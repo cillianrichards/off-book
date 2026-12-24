@@ -81,6 +81,11 @@ export class PairingService {
     });
   }
 
+  /** The pairing as it stands once any work in hand on it is done, so a redraw under way is seen whole. */
+  view(id: string): Promise<Pairing | undefined> {
+    return this.#whenLoaded(id, async () => this.#live.get(id) ?? (await this.#options.store.load(id)));
+  }
+
   /** Applies a player's intent, or news of the game, to a pairing in progress. */
   send(id: string, event: PairingEvent): Promise<Transition> {
     // When it happened, not when its turn comes, so a move made in time is never counted late.
