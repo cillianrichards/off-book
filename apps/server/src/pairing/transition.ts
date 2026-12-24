@@ -20,7 +20,12 @@ export type PairingEvent =
   | { readonly type: 'abort'; readonly userId: string; readonly draw: number; readonly next: Draw }
   | { readonly type: 'firstMove'; readonly userId: string; readonly draw: number }
   | { readonly type: 'firstMoveTimeout' }
-  | { readonly type: 'gameFinished' };
+  | { readonly type: 'gameFinished' }
+  /**
+   * The game service aborted a game in play: its clock ran out while the server was down. Neither player
+   * is charged, and their counters stay as they were.
+   */
+  | { readonly type: 'gameAborted' };
 
 export interface Context {
   /** When the event happened, in epoch milliseconds. */
@@ -102,6 +107,15 @@ export function transition(pairing: Pairing, event: PairingEvent, context: Conte
         { type: 'resetAborts', userIds },
         { type: 'returnToLobby', userIds },
       ],
+    };
+  }
+
+  if (event.type === 'gameAborted') {
+    if (state !== 'playing') return refuse('notAllowed');
+    return {
+      ok: true,
+      pairing: { ...pairing, state: 'aborted' },
+      effects: [{ type: 'returnToLobby', userIds }],
     };
   }
 
