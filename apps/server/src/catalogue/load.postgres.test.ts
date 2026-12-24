@@ -1,8 +1,9 @@
-// Runs against a real PostgreSQL named by OFF_BOOK_TEST_DATABASE_URL. Pool rows cannot be deleted, so each
-// run uses version numbers far above any real one.
+// Runs against a real PostgreSQL named by OFF_BOOK_TEST_DATABASE_URL. Pool rows cannot be deleted, and the
+// newest version is the one played, so the test works on copies of the two tables in a schema of its own,
+// which it drops afterwards.
 
 import assert from 'node:assert/strict';
-import { randomInt } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 
 import pg from 'pg';
@@ -38,14 +39,19 @@ const pool = (version: number, fens: string[]): PublishedPool => ({
 
 describe('loading a pool into PostgreSQL', { skip }, () => {
   let db: pg.Pool;
-  const version = randomInt(1_000_000, 2_000_000_000);
+  const version = 1;
+  const schema = `pool_test_${randomBytes(6).toString('hex')}`;
   const count = async (table: string, column: string, of: number) =>
     (await db.query(`select count(*)::int as n from ${table} where ${column} = $1`, [of])).rows[0].n;
 
-  before(() => {
-    db = new pg.Pool({ connectionString: url });
+  before(async () => {
+    db = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` });
+    await db.query(`create schema ${schema}`);
+    for (const table of ['pool_version', 'position'])
+      await db.query(`create table ${schema}.${table} (like public.${table} including all)`);
   });
   after(async () => {
+    await db.query(`drop schema ${schema} cascade`);
     await db.end();
   });
 
