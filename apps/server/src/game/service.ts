@@ -59,6 +59,7 @@ export type CreatedGame =
 
 /** How far one game of a pairing has got (P3-17). */
 export interface PairedGame {
+  readonly id: string;
   readonly positionId: string;
   readonly status: GameStatus;
   readonly moves: number;
@@ -228,7 +229,7 @@ export class GameService {
     return saved.map(record => {
       const live = this.#games.get(record.id);
       const { pool, status, moves } = live === undefined ? record : live.game.toRecord();
-      return { positionId: (pool as PoolStart).positionId, status, moves: moves.length };
+      return { id: record.id, positionId: (pool as PoolStart).positionId, status, moves: moves.length };
     });
   }
 

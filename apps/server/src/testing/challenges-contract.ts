@@ -4,8 +4,6 @@ import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
 import { test } from 'node:test';
 
-import { STANDARD_FEN } from '@off-book/rules';
-
 import type { Challenge, ChallengeStore } from '../challenges/index.ts';
 
 const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -24,9 +22,8 @@ export function challengesContract(
     return {
       id,
       creatorId: creator,
-      initialFen: STANDARD_FEN,
       clock: { initialSeconds: 300, incrementSeconds: 3 },
-      colour: 'random',
+      band: 'balanced',
       status: 'open',
       acceptedBy: null,
       createdAt: Date.UTC(2026, 11, 16, 12),
@@ -37,7 +34,7 @@ export function challengesContract(
   const during = Date.UTC(2026, 11, 16, 13);
 
   test('keeps a challenge as made, and refuses a second with its id', async () => {
-    const challenge = sample({ colour: 'black' });
+    const challenge = sample({ band: 'worse' });
     assert.equal(await store().insert(challenge), 'inserted');
     assert.deepEqual(await store().load(challenge.id), challenge);
     assert.equal(await store().insert({ ...challenge }), 'duplicateId');

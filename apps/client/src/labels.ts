@@ -1,6 +1,6 @@
 // Words the pages show, kept apart so they can be tested.
 
-import type { ChallengeColour, ClockSettings } from '@off-book/protocol';
+import type { Band, ClockSettings } from '@off-book/protocol';
 
 /** A time control as Lichess writes it: minutes, then the increment in seconds. */
 export function clockLabel(clock: ClockSettings): string {
@@ -9,13 +9,16 @@ export function clockLabel(clock: ClockSettings): string {
   return `${shown}+${clock.incrementSeconds}`;
 }
 
-/** The colour whoever accepts a challenge will play. */
-export function acceptorColour(creatorColour: ChallengeColour): ChallengeColour {
-  return creatorColour === 'white' ? 'black' : creatorColour === 'black' ? 'white' : 'random';
+/** The band and side whoever accepts a challenge will play (P3-12). */
+export function acceptorBand(creatorBand: Band): Band {
+  return creatorBand === 'better' ? 'worse' : creatorBand === 'worse' ? 'better' : 'balanced';
 }
 
-export function colourLabel(colour: ChallengeColour): string {
-  return colour === 'random' ? 'a random colour' : colour === 'white' ? 'White' : 'Black';
+/** What a band means for a player, in a few words. */
+export function bandDescription(band: Band): string {
+  if (band === 'balanced') return 'a level position, under 0.75 either way, with colours by coin toss';
+  if (band === 'better') return 'the better side of a position worth 0.75 to 3';
+  return 'the worse side of a position worth 0.75 to 3';
 }
 
 /** Why a sign-in came back without signing in (the server's `?signIn=` reasons). */

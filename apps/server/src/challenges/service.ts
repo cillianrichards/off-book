@@ -1,50 +1,56 @@
-// Challenge links (P2-13): a player makes a link with a starting position, a time-control preset and their
-// colour; whoever opens it first and accepts plays them. The game takes the challenge's id, as in lila, so
-// the same address shows the challenge and then the game. Until the pool exists the position is any FEN
-// Lichess would accept for a friend challenge; from Phase 3 it is drawn from the pool (P3-12).
+// Challenge links (P2-13, P3-12): a player makes a link with a time-control preset and their band and side;
+// whoever opens it first and accepts plays them. Accepting opens a pairing, under the challenge's id, with
+// a position drawn from the pool, so the address shows the challenge and then whichever of the pairing's
+// games is being played.
 
-import { randomInt } from 'node:crypto';
+import { type Band, type ChallengeView, type ClockSettings, TIME_CONTROL_PRESETS } from '@off-book/protocol';
 
-import {
-  type ChallengeColour,
-  type ChallengeView,
-  type ClockSettings,
-  TIME_CONTROL_PRESETS,
-} from '@off-book/protocol';
-import { readStartFen, STANDARD_FEN } from '@off-book/rules';
-
-import { type GameService, newGameId } from '../game/index.ts';
+import { newGameId } from '../game/index.ts';
 import type { Log } from '../log.ts';
 import type { Time } from '../time.ts';
 import type { Challenge, ChallengeStore } from './store.ts';
+
+/** What challenges need of pairings and the pool, so that neither is imported here. */
+export interface ChallengePairings {
+  /** Whether the pool has a position for this band: false until a pool is loaded. */
+  canDraw(band: Band): Promise<boolean>;
+  /** Whether a game or a pairing already has this id. */
+  taken(id: string): Promise<boolean>;
+  /** Pairs the two players and shows them a first position; false if that could not be done. */
+  open(request: {
+    readonly id: string;
+    readonly creator: { readonly userId: string; readonly band: Band };
+    readonly taker: string;
+    readonly clock: ClockSettings;
+  }): Promise<boolean>;
+  /** The id of the game the pairing is playing, or last played. */
+  gameOf(id: string): Promise<string | undefined>;
+}
 
 /** How long a challenge stays open. */
 export const CHALLENGE_MS = 24 * 60 * 60 * 1000;
 
 export interface ChallengesOptions {
   readonly store: ChallengeStore;
-  readonly games: GameService;
+  readonly pairings: ChallengePairings;
   readonly time: Time;
   readonly log: Log;
   /** A player's handle, for showing who made a challenge. */
   readonly handleOf: (userId: string) => Promise<string | undefined>;
-  /** Settles a random colour: true means the creator has White. */
-  readonly coin?: () => boolean;
 }
 
 export interface NewChallenge {
-  readonly fen?: string;
   readonly clock: ClockSettings;
-  readonly colour: ChallengeColour;
+  readonly band: Band;
 }
 
 export type Made =
   | { readonly ok: true; readonly id: string }
-  | { readonly ok: false; readonly error: 'fen' | 'clock' | 'colour'; readonly message: string };
+  | { readonly ok: false; readonly error: 'clock' | 'band' | 'pool'; readonly message: string };
 
 export type Accepted =
   | { readonly ok: true; readonly gameId: string }
-  | { readonly ok: false; readonly error: 'notFound' | 'own' | 'gone' };
+  | { readonly ok: false; readonly error: 'notFound' | 'own' | 'gone' | 'failed' };
 
 export class Challenges {
   readonly #options: ChallengesOptions;
@@ -54,8 +60,6 @@ export class Challenges {
   }
 
   async create(creatorId: string, input: NewChallenge): Promise<Made> {
-    const start = readStartFen(input.fen === undefined || input.fen.trim() === '' ? STANDARD_FEN : input.fen);
-    if (!start.ok) return { ok: false, error: 'fen', message: start.error };
     const preset = TIME_CONTROL_PRESETS.find(
       clock =>
         clock.initialSeconds === input.clock.initialSeconds &&
@@ -63,21 +67,21 @@ export class Challenges {
     );
     if (preset === undefined)
       return { ok: false, error: 'clock', message: 'Choose one of the time-control presets.' };
-    if (!['white', 'black', 'random'].includes(input.colour)) {
-      return { ok: false, error: 'colour', message: 'Choose white, black or random.' };
-    }
-    const { store, games, time, log } = this.#options;
+    if (!['balanced', 'better', 'worse'].includes(input.band))
+      return { ok: false, error: 'band', message: 'Choose Balanced, Better or Worse.' };
+    const { store, pairings, time, log } = this.#options;
+    if (!(await pairings.canDraw(input.band)))
+      return { ok: false, error: 'pool', message: 'No positions are loaded yet.' };
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const id = newGameId();
-      // The game will take this id, so it must not belong to a game already.
-      if ((await games.record(id)) !== undefined) continue;
+      // The pairing takes this id, and a game's address must not already be in use.
+      if (await pairings.taken(id)) continue;
       const now = time.now();
       const challenge: Challenge = {
         id,
         creatorId,
-        initialFen: start.fen,
         clock: { ...preset },
-        colour: input.colour,
+        band: input.band,
         status: 'open',
         acceptedBy: null,
         createdAt: now,
@@ -95,38 +99,37 @@ export class Challenges {
     if (challenge === undefined) return undefined;
     const handle = (await this.#options.handleOf(challenge.creatorId)) ?? 'unknown';
     const expired = challenge.status === 'open' && challenge.expiresAt <= this.#options.time.now();
+    const gameId =
+      challenge.status === 'accepted' ? await this.#options.pairings.gameOf(challenge.id) : undefined;
     return {
       id: challenge.id,
       creator: { id: challenge.creatorId, handle },
-      initialFen: challenge.initialFen,
       clock: challenge.clock,
-      colour: challenge.colour,
+      band: challenge.band,
       status: expired ? 'expired' : challenge.status,
       expiresAt: challenge.expiresAt,
+      ...(gameId === undefined ? {} : { gameId }),
     };
   }
 
   async accept(id: string, userId: string): Promise<Accepted> {
-    const { store, games, time, log } = this.#options;
+    const { store, pairings, time, log } = this.#options;
     const challenge = await store.load(id);
     if (challenge === undefined) return { ok: false, error: 'notFound' };
     if (challenge.creatorId === userId) return { ok: false, error: 'own' };
     if (!(await store.accept(id, userId, time.now()))) return { ok: false, error: 'gone' };
-    const coin = this.#options.coin ?? (() => randomInt(2) === 0);
-    const creatorWhite = challenge.colour === 'white' || (challenge.colour === 'random' && coin());
-    const created = await games.create({
+    const opened = await pairings.open({
       id,
-      white: creatorWhite ? challenge.creatorId : userId,
-      black: creatorWhite ? userId : challenge.creatorId,
-      initialFen: challenge.initialFen,
+      creator: { userId: challenge.creatorId, band: challenge.band },
+      taker: userId,
       clock: challenge.clock,
     });
-    if (!created.ok) {
-      // Everything was checked when the challenge was made, so this is a fault, not a player's mistake.
-      log.error('an accepted challenge could not start its game', { challenge: id, error: created.error });
-      throw new Error(created.error);
+    const gameId = opened ? await pairings.gameOf(id) : undefined;
+    if (gameId === undefined) {
+      log.error('an accepted challenge could not start its game', { challenge: id });
+      return { ok: false, error: 'failed' };
     }
-    return { ok: true, gameId: created.id };
+    return { ok: true, gameId };
   }
 
   async cancel(id: string, userId: string): Promise<boolean> {

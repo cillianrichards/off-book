@@ -193,18 +193,16 @@ export const TIME_CONTROL_PRESETS: readonly ClockSettings[] = [
   { initialSeconds: 1800, incrementSeconds: 20 },
 ];
 
-export type ChallengeColour = Colour | 'random';
-
-/** A challenge as anyone with its link sees it (P2-13). */
 export interface ChallengeView {
   readonly id: string;
   readonly creator: { readonly id: string; readonly handle: string };
-  readonly initialFen: string;
   readonly clock: ClockSettings;
-  /** The creator's colour. */
-  readonly colour: ChallengeColour;
+  /** The creator's band and side; whoever accepts takes the matching one. */
+  readonly band: Band;
   readonly status: 'open' | 'accepted' | 'cancelled' | 'expired';
   readonly expiresAt: number;
+  /** Once accepted, the game being played: a redraw replaces it with another. */
+  readonly gameId?: string;
 }
 
 /** A player as others see them. */

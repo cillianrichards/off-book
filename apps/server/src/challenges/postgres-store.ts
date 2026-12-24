@@ -2,17 +2,16 @@
 
 import type { Pool } from 'pg';
 
-import type { ChallengeColour } from '@off-book/protocol';
+import type { Band } from '@off-book/protocol';
 
 import type { Challenge, ChallengeStore } from './store.ts';
 
 interface ChallengeRow {
   id: string;
   creator_id: string;
-  initial_fen: string;
   initial_seconds: number;
   increment_seconds: number;
-  colour: ChallengeColour;
+  band: Band;
   status: Challenge['status'];
   accepted_by: string | null;
   created_at: Date;
@@ -31,16 +30,15 @@ export class PostgresChallengeStore implements ChallengeStore {
   async insert(challenge: Challenge): Promise<'inserted' | 'duplicateId'> {
     try {
       await this.#pool.query(
-        `insert into challenge (id, creator_id, initial_fen, initial_seconds, increment_seconds, colour, status,
+        `insert into challenge (id, creator_id, initial_seconds, increment_seconds, band, status,
            accepted_by, created_at, expires_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         [
           challenge.id,
           challenge.creatorId,
-          challenge.initialFen,
           challenge.clock.initialSeconds,
           challenge.clock.incrementSeconds,
-          challenge.colour,
+          challenge.band,
           challenge.status,
           challenge.acceptedBy,
           new Date(challenge.createdAt),
@@ -62,9 +60,8 @@ export class PostgresChallengeStore implements ChallengeStore {
       : {
           id: row.id,
           creatorId: row.creator_id,
-          initialFen: row.initial_fen,
           clock: { initialSeconds: row.initial_seconds, incrementSeconds: row.increment_seconds },
-          colour: row.colour,
+          band: row.band,
           status: row.status,
           acceptedBy: row.accepted_by,
           createdAt: row.created_at.getTime(),

@@ -1,14 +1,14 @@
 // Challenge links as kept (P2-13): PostgreSQL in the live server, memory in tests, one contract
 // (testing/challenges-contract.ts).
 
-import type { ChallengeColour, ClockSettings } from '@off-book/protocol';
+import type { Band, ClockSettings } from '@off-book/protocol';
 
 export interface Challenge {
   readonly id: string;
   readonly creatorId: string;
-  readonly initialFen: string;
   readonly clock: ClockSettings;
-  readonly colour: ChallengeColour;
+  /** The creator's band and side. */
+  readonly band: Band;
   readonly status: 'open' | 'accepted' | 'cancelled';
   readonly acceptedBy: string | null;
   readonly createdAt: number;

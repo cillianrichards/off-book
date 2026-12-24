@@ -69,7 +69,7 @@ export class PairingService {
 
   /** Pairs two players and shows them their first position; false if the id is taken. */
   start(request: NewPairing): Promise<boolean> {
-    return this.#inTurn(request.id, async () => {
+    return this.#whenLoaded(request.id, async () => {
       const { pairing, effects } = startPairing(request, {
         now: this.#options.time.now(),
         firstMoveMs: FIRST_MOVE_MS,

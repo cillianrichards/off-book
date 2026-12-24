@@ -1,5 +1,5 @@
-// An eight-character address (P2-13, P2-15): a game, or the challenge that will become one, since a game
-// takes its challenge's id, as in lila.
+// An eight-character address (P2-13, P2-15): a game, or a challenge, which sends its visitors on to its game
+// once accepted (P3-12).
 
 import { useEffect, useState } from 'react';
 
@@ -24,6 +24,8 @@ export function IdPage({ id, account }: { readonly id: string; readonly account:
       const game = await getJson<GameView>(`/api/games/${id}`);
       if (game.status === 200 && game.body !== undefined) return setFound({ kind: 'game', game: game.body });
       const challenge = await getJson<ChallengeView>(`/api/challenges/${id}`);
+      // An accepted challenge's players belong at its game, which has an address of its own (P3-12).
+      if (challenge.body?.gameId !== undefined) return location.replace(`/${challenge.body.gameId}`);
       if (challenge.status === 200 && challenge.body !== undefined)
         return setFound({ kind: 'challenge', challenge: challenge.body });
       return setFound({ kind: 'missing' });

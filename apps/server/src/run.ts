@@ -23,7 +23,7 @@ import {
   sessionAuthenticate,
   SignIn,
 } from './accounts/index.ts';
-import { devPositionRoutes } from './dev-seed.ts';
+import { challengePairings } from './challenge-pairings.ts';
 import { Bus } from './bus.ts';
 import { challengeRoutes, Challenges, PostgresChallengeStore } from './challenges/index.ts';
 import { type GameEvent, GameService, PostgresGameStore } from './game/index.ts';
@@ -116,7 +116,7 @@ export async function run(options: RunOptions): Promise<void> {
   const authenticate = options.authenticate ?? sessionAuthenticate(signIn);
   const challenges = new Challenges({
     store: new PostgresChallengeStore(pool),
-    games,
+    pairings: challengePairings({ pairings, store: pairingStore, games, catalogue }),
     time: realTime,
     log,
     handleOf: async userId => (await accounts.userById(userId))?.handle,
@@ -141,7 +141,6 @@ export async function run(options: RunOptions): Promise<void> {
         now: () => realTime.now(),
       }),
       challengeRoutes(challenges, authenticate, publicUrl),
-      devPositionRoutes({ enabled: devSignIn }),
       positionRoutes(position),
     ],
     handleOf: async userId => (await accounts.userById(userId))?.handle,

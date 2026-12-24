@@ -1,5 +1,5 @@
 // The challenge links' addresses (P2-13):
-//   POST /api/challenges {fen?, clock, colour}   make a link; signed in only
+//   POST /api/challenges {clock, band}         make a link; signed in only
 //   GET  /api/challenges/:id                     the challenge, as anyone with the link sees it
 //   POST /api/challenges/:id/accept              play it; signed in only
 //   POST /api/challenges/:id/cancel              withdraw it; its creator only
@@ -25,12 +25,11 @@ export function challengeRoutes(
       const body = (await readJson(request)) as Partial<NewChallenge> | undefined;
       const clock = body?.clock;
       const made = await challenges.create(userId, {
-        ...(typeof body?.fen === 'string' ? { fen: body.fen } : {}),
         clock: {
           initialSeconds: Number(clock?.initialSeconds),
           incrementSeconds: Number(clock?.incrementSeconds),
         },
-        colour: body?.colour ?? 'random',
+        band: body?.band ?? 'balanced',
       });
       if (made.ok) json(response, 201, { id: made.id });
       else json(response, 400, { error: made.error, message: made.message });

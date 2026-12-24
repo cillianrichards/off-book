@@ -1,14 +1,12 @@
-// A challenge link (P2-13). Its creator shares it and waits; anyone else may accept it once signed in. When
-// it is accepted the page reloads, and the same address shows the game.
+// A challenge link (P2-13, P3-12). Its creator shares it and waits; anyone else may accept it once signed in.
+// No position is shown until then: it is drawn when the challenge is accepted, and both players go to the game.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { ChallengeView } from '@off-book/protocol';
-import type { Colour } from '@off-book/rules';
 
 import { type Account, getJson, postJson, signInUrl } from './api.ts';
-import { Board } from './game/Board.tsx';
-import { acceptorColour, clockLabel, colourLabel } from './labels.ts';
+import { acceptorBand, bandDescription, clockLabel } from './labels.ts';
 import { PrivacyNote } from './PrivacyNote.tsx';
 
 const POLL_MS = 2000;
@@ -31,26 +29,21 @@ export function ChallengePage({
     const timer = setInterval(() => {
       void getJson<ChallengeView>(`/api/challenges/${challenge.id}`).then(answer => {
         if (answer.body === undefined) return;
-        if (answer.body.status === 'accepted') location.reload();
+        if (answer.body.gameId !== undefined) location.assign(`/${answer.body.gameId}`);
         else setChallenge(answer.body);
       });
     }, POLL_MS);
     return () => clearInterval(timer);
   }, [yours, challenge.id, challenge.status]);
 
-  const viewerColour = yours ? challenge.colour : acceptorColour(challenge.colour);
-  const orientation: Colour = viewerColour === 'black' ? 'black' : 'white';
-  const preview = useMemo(
-    () => ({ fen: challenge.initialFen, orientation, viewOnly: true, coordinates: true }),
-    [challenge.initialFen, orientation],
-  );
+  const viewerBand = yours ? challenge.band : acceptorBand(challenge.band);
   const link = `${location.origin}/${challenge.id}`;
 
   const accept = async () => {
     setProblem(undefined);
-    const answer = await postJson(`/api/challenges/${challenge.id}/accept`);
-    if (answer.status === 200) {
-      location.reload();
+    const answer = await postJson<{ gameId?: string }>(`/api/challenges/${challenge.id}/accept`);
+    if (answer.status === 200 && answer.body?.gameId !== undefined) {
+      location.assign(`/${answer.body.gameId}`);
       return;
     }
     setProblem('Someone else took this challenge, or it was withdrawn.');
@@ -60,15 +53,17 @@ export function ChallengePage({
 
   return (
     <div className="challenge">
-      <div className="challenge-board">
-        <Board config={preview} onMove={() => {}} />
-      </div>
       <section className="stack challenge-side">
         <h1>{yours ? 'Your challenge' : `${challenge.creator.handle} challenges you`}</h1>
         <p>
-          {clockLabel(challenge.clock)}, unrated. {yours ? 'You play' : 'You would play'}{' '}
-          {colourLabel(viewerColour)}, from the position shown.
+          {clockLabel(challenge.clock)}, unrated. {yours ? 'You get' : 'You would get'}{' '}
+          {bandDescription(viewerBand)}.
         </p>
+        {challenge.status === 'open' && (
+          <p className="muted">
+            The position is drawn when the challenge is accepted. Whoever moves first then has 30 seconds.
+          </p>
+        )}
         <Status challenge={challenge} />
         {challenge.status === 'open' && yours && (
           <>
