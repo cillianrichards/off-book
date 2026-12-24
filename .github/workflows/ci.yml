@@ -177,6 +177,14 @@ jobs:
           docker run --rm --network host \
             --env DATABASE_URL='postgres://off_book:off_book@127.0.0.1:5432/off_book?sslmode=disable' \
             off-book-migrate:ci
+      # P3-16: staging loads pools with this image's own loader, run as the job there runs it, twice.
+      - name: Load pool v1 with the app image
+        run: |
+          for _ in 1 2; do
+            docker run --rm --network host \
+              --env DATABASE_URL='postgres://off_book:off_book@127.0.0.1:5432/off_book' \
+              off-book:ci node apps/server/src/load-pool.ts 1
+          done
       - name: Run the app image
         run: |
           docker run --detach --name app --network host \

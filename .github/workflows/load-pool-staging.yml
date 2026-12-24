@@ -1,0 +1,67 @@
+# Loads a published pool into staging's database (P3-16). Started by hand, from the Actions tab: the
+# database is reachable only from within Azure, so this runs the Container Apps job that infra/main.bicep
+# defines, which is the app image's own loader. A version already there is left alone.
+
+name: Load a pool on staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Pool version to load, from its pool-vN release
+        required: true
+        default: '1'
+
+# Shares the deploy's group, so the job is not redefined while it runs.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  load:
+    name: Load pool
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check the version
+        run: |
+          [[ "$VERSION" =~ ^[1-9][0-9]*$ ]] || { echo "The version must be a whole number." >&2; exit 1; }
+
+      - name: Sign in to Azure
+        run: |
+          token=$(curl --silent --show-error --fail \
+            --header "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq --raw-output .value)
+          az login --service-principal --username "$AZURE_CLIENT_ID" --tenant "$AZURE_TENANT_ID" \
+            --federated-token "$token" --output none
+          az account set --subscription "$AZURE_SUBSCRIPTION_ID"
+
+      - name: Load the pool
+        run: |
+          job=job-offbook-staging-load-pool
+          az containerapp job update --resource-group "$RESOURCE_GROUP" --name "$job" \
+            --args apps/server/src/load-pool.ts "$VERSION" --output none
+          execution=$(az containerapp job start --resource-group "$RESOURCE_GROUP" \
+            --name "$job" --query name --output tsv)
+          for _ in $(seq 120); do
+            status=$(az containerapp job execution show --resource-group "$RESOURCE_GROUP" \
+              --name "$job" --job-execution-name "$execution" --query properties.status --output tsv)
+            echo "load $execution: $status"
+            case "$status" in
+              Succeeded) exit 0 ;;
+              Failed|Stopped|Degraded) exit 1 ;;
+            esac
+            sleep 5
+          done
+          echo "the load did not finish in ten minutes" >&2
+          exit 1

@@ -261,6 +261,42 @@ resource migrate 'Microsoft.App/jobs@2024-03-01' = {
   }
 }
 
+// Loads a published pool into the database (P3-16); started by hand from GitHub Actions, which sets the
+// version first. Built from the app image, so there is none until the app has one.
+resource loadPool 'Microsoft.App/jobs@2024-03-01' = if (!empty(serverImage)) {
+  name: 'job-${name}-load-pool'
+  location: location
+  tags: tags
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${identity.id}': {} }
+  }
+  dependsOn: [readSecrets, database, allowAzure]
+  properties: {
+    environmentId: environment.id
+    configuration: {
+      triggerType: 'Manual'
+      replicaTimeout: 600
+      replicaRetryLimit: 0
+      manualTriggerConfig: { parallelism: 1, replicaCompletionCount: 1 }
+      secrets: concat(secrets, registrySecrets)
+      registries: registries
+    }
+    template: {
+      containers: [
+        {
+          name: 'load-pool'
+          image: serverImage
+          command: ['node']
+          args: ['apps/server/src/load-pool.ts', '1']
+          resources: { cpu: json('0.25'), memory: '0.5Gi' }
+          env: [{ name: 'DATABASE_URL', secretRef: 'database-url' }]
+        }
+      ]
+    }
+  }
+}
+
 resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
   name: 'budget-${name}'
   properties: {
