@@ -16,7 +16,7 @@ import {
   transition,
 } from './transition.ts';
 
-/** Each player has this long to make their first move, as Lichess gives in casual rapid (D-05). */
+/** Each player has this long to make their first move, as Lichess gives in rapid outside tournaments (D-05). */
 export const FIRST_MOVE_MS = 30_000;
 const RETRY_MS = 1000;
 

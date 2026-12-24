@@ -278,7 +278,7 @@ Build the riskiest part first. Whether a pool exists at all is the one question 
 
 **Decided (24 December 2026):** a pairing whose game in play is aborted because its clock ran out while the server was down ends as Aborted, charging neither player. The outage is not their fault.
 
-**Decided (24 December 2026):** each player has 30 seconds for their first move (D-05), as Lichess gives in casual rapid games; players are not meant to spend long analysing before they play. A first-move deadline that passed while the server was down starts again in full, charging nobody (P3-09).
+**Decided (24 December 2026):** each player has 30 seconds for their first move (D-05), as Lichess gives in rapid games outside tournaments; players are not meant to spend long analysing before they play. A first-move deadline that passed while the server was down starts again in full, charging nobody (P3-09).
 
 1. **How long before a seek widens?** Too short and nobody gets the band they asked for; too long and the second player online leaves before the first is matched.
 2. **How do you concentrate players in time?** With one time control and no engine opponents, the number of people online at the same moment decides everything. Scheduled sessions, arenas or notifications when someone is seeking are the usual levers.
