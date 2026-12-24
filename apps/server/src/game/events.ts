@@ -27,8 +27,8 @@ export type GameEvent =
         readonly remaining: Readonly<Record<Colour, number>>;
         readonly history: Readonly<Record<Colour, readonly number[]>>;
       };
-      /** The pool position the game started from; null until games come from the pool (P3-13). */
-      readonly positionId: null;
+      /** The pool position the game started from (P3-13); null if it did not come from the pool. */
+      readonly positionId: string | null;
       readonly at: number;
     }
   | { readonly type: 'game.aborted'; readonly gameId: string; readonly at: number };

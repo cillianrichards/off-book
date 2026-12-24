@@ -871,3 +871,51 @@ describe('waiting for the live games (P2-26)', () => {
     assert.ok(await settledSoon(setup.service.view(setup.id)));
   });
 });
+
+describe('a game from the pool (P3-13)', () => {
+  test('records its position and pairing, shows the position, and names it when finished', async () => {
+    const time = new FakeTime();
+    const bus = new Bus<GameEvent>(silentLog);
+    const finished: (string | null)[] = [];
+    bus.subscribe('game.finished', event => finished.push(event.positionId));
+    const store = new MemoryGameStore();
+    const service = new GameService({ time, log: silentLog, store, bus });
+    const pool = {
+      positionId: '42',
+      version: 1,
+      bands: { white: 'balanced', black: 'balanced' },
+      pairingId: 'pairing1',
+    } as const;
+    const created = await service.create({
+      white: 'alice',
+      black: 'bob',
+      initialFen: STANDARD_FEN,
+      clock: { initialSeconds: 600, incrementSeconds: 0 },
+      pool,
+    });
+    assert.ok(created.ok);
+    assert.deepEqual(store.saved(created.id)?.pool, pool);
+    // The pairing stays with the server.
+    assert.deepEqual((await service.view(created.id))?.pool, {
+      positionId: '42',
+      version: 1,
+      bands: pool.bands,
+    });
+
+    const sockets = { alice: new FakeSocket(), bob: new FakeSocket() };
+    const say = new Map<string, (message: unknown) => Promise<void>>();
+    for (const [user, socket] of Object.entries(sockets)) {
+      const joined = await service.join(created.id, user);
+      assert.ok(joined.ok);
+      const connection = joined.attach(socket);
+      say.set(user, async message => {
+        connection.receive(JSON.stringify(message));
+        await service.settled();
+      });
+    }
+    await say.get('alice')?.({ t: 'move', ply: 0, uci: 'e2e4' });
+    await say.get('bob')?.({ t: 'move', ply: 1, uci: 'e7e5' });
+    await say.get('bob')?.({ t: 'resign' });
+    assert.deepEqual(finished, ['42']);
+  });
+});

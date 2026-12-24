@@ -35,10 +35,38 @@ export interface ClockReading {
 
 export interface ClockView extends ClockSettings, ClockReading {}
 
+/** A player's band: the side of the pool they chose (D-13). */
+export type Band = 'balanced' | 'better' | 'worse';
+
+/** What a game from the pool records about where it started (P3-13). */
+export interface GamePool {
+  readonly positionId: string;
+  readonly version: number;
+  readonly bands: Readonly<Record<Colour, Band>>;
+}
+
+/** A pool position as anyone may see it, with what is needed to repeat the pool's search of it. */
+export interface PositionView {
+  readonly id: string;
+  readonly poolVersion: number;
+  readonly fen: string;
+  /** The eval ratings use, in centipawns from White's point of view. */
+  readonly evalCp: number;
+  readonly search: {
+    readonly nodes: number;
+    readonly multipv: number;
+    readonly hashMb: number;
+    readonly threads: number;
+  };
+  readonly engine: { readonly bench: number; readonly network: string };
+}
+
 export interface GameView {
   readonly id: string;
   readonly players: Readonly<Record<Colour, string>>;
   readonly initialFen: string;
+  /** Absent for a game that did not start from a pool position. */
+  readonly pool?: GamePool;
   readonly fen: string;
   /** Every move since the starting FEN, in SAN; the client rebuilds the game from these (P2-09). */
   readonly moves: readonly string[];

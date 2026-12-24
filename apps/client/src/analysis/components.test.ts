@@ -25,6 +25,7 @@ describe('the analysis board’s parts', () => {
   let Ceval: typeof import('./Ceval.tsx').Ceval;
   let EvalBar: typeof import('./Ceval.tsx').EvalBar;
   let EvalGraph: typeof import('./EvalGraph.tsx').EvalGraph;
+  let PoolEval: typeof import('./PoolEval.tsx').PoolEval;
   let overText: typeof import('./AnalysisPage.tsx').overText;
 
   before(async () => {
@@ -33,6 +34,7 @@ describe('the analysis board’s parts', () => {
     ({ MoveTree, moveNumber } = await load<typeof import('./MoveTree.tsx')>('/src/analysis/MoveTree.tsx'));
     ({ Ceval, EvalBar } = await load<typeof import('./Ceval.tsx')>('/src/analysis/Ceval.tsx'));
     ({ EvalGraph } = await load<typeof import('./EvalGraph.tsx')>('/src/analysis/EvalGraph.tsx'));
+    ({ PoolEval } = await load<typeof import('./PoolEval.tsx')>('/src/analysis/PoolEval.tsx'));
     ({ overText } = await load<typeof import('./AnalysisPage.tsx')>('/src/analysis/AnalysisPage.tsx'));
   });
 
@@ -203,5 +205,21 @@ describe('the analysis board’s parts', () => {
     assert.equal(overText('7k/5Q2/5K2/8/8/8/8/8 w - - 0 1', ['Kg6']), 'Stalemate');
     assert.equal(overText(STANDARD_FEN, ['e4']), undefined);
     assert.deepEqual(mainlinePath(2), [0, 0]);
+  });
+
+  test('the pool’s eval is labelled as the one ratings use, and compared once checked (P3-13)', () => {
+    const position = {
+      id: '7',
+      poolVersion: 1,
+      fen: BLACK_TO_MOVE,
+      evalCp: -25,
+      search: { nodes: 100_000, multipv: 3, hashMb: 16, threads: 1 },
+      engine: { bench: 2_497_913, network: 'nn-1a298aa575a0.nnue' },
+    };
+    const html = (check: Parameters<typeof PoolEval>[0]['check']) =>
+      renderToStaticMarkup(createElement(PoolEval, { position, check, onCheck: noop, available: true }));
+    assert.match(html({ state: 'idle' }), /-0\.25.*pool v1, the eval ratings use.*Check it here/);
+    assert.match(html({ state: 'done', evalCp: -25 }), /This device finds -0\.25: the same\./);
+    assert.match(html({ state: 'done', evalCp: -24 }), /different\./);
   });
 });

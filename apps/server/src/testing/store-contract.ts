@@ -22,6 +22,7 @@ export function sampleRecord(overrides: Partial<GameRecord> = {}): GameRecord {
     players: { white: `white-${id}`, black: `black-${id}` },
     initialFen: STANDARD_FEN,
     clock: { initialSeconds: 600, incrementSeconds: 0 },
+    pool: null,
     status: 'started',
     // Check, capture and promotion signs, which an array literal must keep intact.
     moves: ['e4', 'd5', 'exd5', 'Qxd5', 'Nc3', 'Qa5', 'Bc4', 'Nf6', 'Bxf7+', 'Kxf7'],

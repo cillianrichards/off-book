@@ -7,6 +7,7 @@ import { after, before, describe, test } from 'node:test';
 
 import pg from 'pg';
 
+import { freshSchema } from '../testing/postgres-schema.ts';
 import { removeUsers, withPlayers } from '../testing/postgres-users.ts';
 import { sampleRecord, storeContract } from '../testing/store-contract.ts';
 import { PostgresGameStore } from './postgres-store.ts';
@@ -54,6 +55,49 @@ describe('PostgresGameStore', { skip }, () => {
       made.add(record.id);
       await store.insert(record);
       assert.equal((await store.load(record.id))?.termination, termination);
+    }
+  });
+
+  test('saves where a game from the pool came from (P3-13)', async () => {
+    // Its own schema, so the fixture pool never becomes the newest in the database under test.
+    const own = await freshSchema(url as string);
+    try {
+      await own.db.query(
+        `insert into pool_version (version, engine_build_hash, engine_bench, engine_network, search_settings,
+           filter_settings, file_sha256, published_at)
+         values (1, 'abc', 2497913, 'nn-1a298aa575a0.nnue', '{}', '{}', repeat('a', 64), now())`,
+      );
+      const { rows } = await own.db.query<{ id: string }>(
+        `insert into position (pool_version, fen, ply, eval_cp, shallow_eval_cp, rarity_score)
+         values (1, 'fen', 8, 20, 20, 0.0001) returning id::text`,
+      );
+      const positionId = rows[0]?.id as string;
+      await own.db.query(
+        `insert into users (id, handle, created_at) values ('ann', 'ann', now()), ('bob', 'bob', now())`,
+      );
+      await own.db.query(
+        `insert into pairing (id, first_id, second_id, first_band, second_band, clock_initial_seconds,
+           clock_increment_seconds, state, created_at)
+         values ('pairing1', 'ann', 'bob', 'better', 'worse', 600, 0, 'playing', now())`,
+      );
+      const pooled = new PostgresGameStore(own.db);
+      const record = sampleRecord({
+        players: { white: 'ann', black: 'bob' },
+        pool: { positionId, version: 1, bands: { white: 'better', black: 'worse' }, pairingId: 'pairing1' },
+      });
+      await pooled.insert(record);
+      assert.deepEqual(await pooled.load(record.id), record);
+      // The position must be one of the named version's, and the five columns come together.
+      await assert.rejects(
+        own.db.query('update game set pool_version = 2 where id = $1', [record.id]),
+        /game_position/,
+      );
+      await assert.rejects(
+        own.db.query('update game set pairing_id = null where id = $1', [record.id]),
+        /game_pool_fields/,
+      );
+    } finally {
+      await own.drop();
     }
   });
 

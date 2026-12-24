@@ -92,6 +92,7 @@ describe('the server process (P2-08)', { skip }, () => {
       players: { white: `w-${id}`, black: `b-${id}` },
       initialFen: STANDARD_FEN,
       clock: { initialSeconds: 600, incrementSeconds: 0 },
+      pool: null,
       status: 'started',
       moves: [],
       clockHistory: { white: [], black: [] },

@@ -17,3 +17,4 @@ export {
   PostgresCatalogue,
   UNBALANCED_FROM_CP,
 } from './draw.ts';
+export { findPosition, type FindPosition, positionRoutes } from './positions.ts';

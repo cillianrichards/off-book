@@ -27,6 +27,7 @@ import { devPositionRoutes } from './dev-seed.ts';
 import { Bus } from './bus.ts';
 import { challengeRoutes, Challenges, PostgresChallengeStore } from './challenges/index.ts';
 import { type GameEvent, GameService, PostgresGameStore } from './game/index.ts';
+import { findPosition, positionRoutes } from './catalogue/index.ts';
 import { PostgresLiveGamesLock } from './live-games-lock.ts';
 import { errorFields, jsonLog as log } from './log.ts';
 import { type Authenticate, startServer } from './server.ts';
@@ -114,6 +115,7 @@ export async function run(options: RunOptions): Promise<void> {
       }),
       challengeRoutes(challenges, authenticate, publicUrl),
       devPositionRoutes({ enabled: devSignIn }),
+      positionRoutes(findPosition(pool)),
     ],
     handleOf: async userId => (await accounts.userById(userId))?.handle,
     publicUrl,

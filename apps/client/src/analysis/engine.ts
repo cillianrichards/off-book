@@ -49,6 +49,8 @@ export interface Work {
   /** Clear the hash first, so the search does not depend on earlier ones (needed to repeat the pool's). */
   readonly newGame?: boolean;
   readonly onEval: (evaluation: Eval) => void;
+  /** Every line the engine writes while searching, for a reader that needs more than `onEval` gives. */
+  readonly onLine?: (line: string) => void;
   /** Called once the search has ended, whether it finished or was stopped. */
   readonly onDone?: (evaluation: Eval | undefined, stopped: boolean) => void;
 }
@@ -90,6 +92,7 @@ export class EngineProtocol {
       return;
     }
     if (this.work === undefined || this.search === undefined) return;
+    this.work.onLine?.(line);
     const { search, changed } = readLine(this.search, line);
     this.search = search;
     const done = word === 'bestmove';

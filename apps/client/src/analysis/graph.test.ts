@@ -50,3 +50,14 @@ test('the graph runs from White winning at the top to Black winning at the botto
   assert.equal(graphHeight({ mate: 2 }), 0);
   assert.equal(graphHeight({ mate: -2 }), 1);
 });
+
+test('begins at the pool’s eval, but judges the first move between this engine’s own (P3-13)', () => {
+  const nodes = mainline(treeFromGame(STANDARD_FEN, ['e4']));
+  const scores = [{ cp: 30 }, { cp: 30 }];
+  const points = graphPoints(nodes, scores, { cp: 500 });
+  assert.deepEqual(points[0]?.score, { cp: 500 });
+  // From the pool's +5.00 to +0.30 would be a blunder.
+  assert.equal(points[1]?.judgement, undefined);
+  // Nothing is drawn before the engine has run.
+  assert.equal(graphPoints(nodes, [], { cp: 500 })[0]?.score, undefined);
+});

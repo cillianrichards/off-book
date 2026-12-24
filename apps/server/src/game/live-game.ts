@@ -29,6 +29,7 @@ import type {
   GameTermination,
   GameView,
   Result,
+  GamePool,
 } from '@off-book/protocol';
 
 export type { ClockReading, ClockSettings, ClockView, GameStatus, GameTermination, GameView, Result };
@@ -37,12 +38,18 @@ export type Ending =
   | { readonly status: 'finished'; readonly result: Result; readonly termination: GameTermination }
   | { readonly status: 'aborted'; readonly termination: 'aborted' };
 
+/** Where a game from the pool came from, and the pairing it belongs to (P3-13). */
+export interface PoolStart extends GamePool {
+  readonly pairingId: string;
+}
+
 export interface NewGame {
   readonly id: string;
   readonly white: string;
   readonly black: string;
   readonly initialFen: string;
   readonly clock: ClockSettings;
+  readonly pool?: PoolStart;
   readonly now: number;
 }
 
@@ -117,18 +124,22 @@ export class LiveGame {
     black: { count: 0, last: 0 },
   };
 
+  readonly pool: PoolStart | undefined;
+
   private constructor(
     id: string,
     players: Record<Colour, string>,
     chess: ChessGame,
     clock: ClockSettings,
     createdAt: number,
+    pool: PoolStart | undefined,
   ) {
     this.id = id;
     this.players = players;
     this.#chess = chess;
     this.clock = clock;
     this.createdAt = createdAt;
+    this.pool = pool;
     this.#firstMover = chess.startFen.split(' ')[1] === 'b' ? 'black' : 'white';
     this.#clock = newClock(clock, chess.turn);
   }
@@ -149,7 +160,10 @@ export class LiveGame {
     const chess = ChessGame.fromFen(input.initialFen);
     if (!chess.ok) return chess;
     const players = { white: input.white, black: input.black };
-    return { ok: true, game: new LiveGame(input.id, players, chess.game, input.clock, input.now) };
+    return {
+      ok: true,
+      game: new LiveGame(input.id, players, chess.game, input.clock, input.now, input.pool),
+    };
   }
 
   /**
@@ -159,7 +173,14 @@ export class LiveGame {
   static restore(record: GameRecord): LiveGame {
     const chess = ChessGame.replay(record.initialFen, record.moves);
     const players = { white: record.players.white, black: record.players.black };
-    const game = new LiveGame(record.id, players, chess, record.clock, record.createdAt);
+    const game = new LiveGame(
+      record.id,
+      players,
+      chess,
+      record.clock,
+      record.createdAt,
+      record.pool ?? undefined,
+    );
     game.#clock = restoredClock(
       record.clock,
       chess.turn,
@@ -182,6 +203,7 @@ export class LiveGame {
       players: this.players,
       initialFen: this.#chess.startFen,
       clock: this.clock,
+      pool: this.pool ?? null,
       status: this.status,
       moves: this.#chess.moves,
       clockHistory: this.clockHistory,
@@ -543,6 +565,12 @@ export class LiveGame {
       id: this.id,
       players: this.players,
       initialFen: this.#chess.startFen,
+      // The pairing is the server's own business.
+      ...(this.pool === undefined
+        ? {}
+        : {
+            pool: { positionId: this.pool.positionId, version: this.pool.version, bands: this.pool.bands },
+          }),
       fen: this.#chess.fen,
       moves: this.#chess.moves,
       ply: this.ply,

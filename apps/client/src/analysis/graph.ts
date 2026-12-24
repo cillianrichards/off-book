@@ -29,11 +29,22 @@ export function finalScore(node: Node, initialFen: string, sans: readonly string
   return { cp: 0 };
 }
 
-/** The graph's points: each position's score, and the judgement on the move that reached it. */
-export function graphPoints(nodes: readonly Node[], scores: readonly (Score | undefined)[]): GraphPoint[] {
+/**
+ * The graph's points: each position's score, and the judgement on the move that reached it. `start`, the
+ * pool's eval of the starting position (P3-13), is where the graph begins, but moves are judged only
+ * between this engine's own scores, so a difference between the two engines is never called a mistake.
+ */
+export function graphPoints(
+  nodes: readonly Node[],
+  scores: readonly (Score | undefined)[],
+  start?: Score,
+): GraphPoint[] {
   return nodes.map((node, index) => {
     const score = scores[index];
-    if (index === 0) return score === undefined ? { ply: node.ply } : { ply: node.ply, score };
+    if (index === 0) {
+      const shown = score === undefined ? undefined : (start ?? score);
+      return shown === undefined ? { ply: node.ply } : { ply: node.ply, score: shown };
+    }
     const mover: Colour = node.fen.split(' ')[1] === 'w' ? 'black' : 'white';
     const before = scores[index - 1];
     const judgement = before === undefined || score === undefined ? undefined : judge(before, score, mover);

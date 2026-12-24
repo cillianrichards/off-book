@@ -9,7 +9,14 @@ import { errorFields, type Log } from '../log.ts';
 import type { Time, Timer } from '../time.ts';
 import type { GameBus, GameEvent } from './events.ts';
 import { newGameId } from './ids.ts';
-import { type ClockSettings, type Ending, type GameView, LiveGame, MORE_TIME_CS } from './live-game.ts';
+import {
+  type ClockSettings,
+  type Ending,
+  type GameView,
+  LiveGame,
+  MORE_TIME_CS,
+  type PoolStart,
+} from './live-game.ts';
 import {
   type ClientMessage,
   type OpponentStatus,
@@ -39,6 +46,8 @@ export interface CreateGame {
   readonly black: string;
   readonly initialFen: string;
   readonly clock: ClockSettings;
+  /** Set for a game from the pool (P3-13). */
+  readonly pool?: PoolStart;
   /** The id to use, as a game from a challenge takes the challenge's (P2-13); a fresh one otherwise. */
   readonly id?: string;
 }
@@ -507,7 +516,7 @@ export class GameService {
             termination: ending.termination,
             moveCount: game.ply,
             clock: { remaining: { white: clock.white, black: clock.black }, history: game.clockHistory },
-            positionId: null,
+            positionId: game.pool?.positionId ?? null,
             at: now,
           },
     );

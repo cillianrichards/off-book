@@ -1,9 +1,9 @@
 // Pairings as kept (P3-06): PostgreSQL in the live server, memory in tests, one contract
 // (testing/pairings-contract.ts).
 
-import type { ClockSettings } from '@off-book/protocol';
+import type { Band, ClockSettings } from '@off-book/protocol';
 
-export type Band = 'balanced' | 'better' | 'worse';
+export type { Band };
 export type PairingState = 'revealed' | 'whiteMoved' | 'playing' | 'finished' | 'aborted';
 
 export interface PairedPlayer {

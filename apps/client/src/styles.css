@@ -944,3 +944,8 @@ h1 {
   margin-left: 0.25rem;
   font-size: 0.85rem;
 }
+
+/* The pool's eval of the starting position, on the analysis board (P3-13). */
+.pool-eval p {
+  margin: 0.25rem 0;
+}

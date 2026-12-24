@@ -9,6 +9,7 @@ export type {
   GameStatus,
   GameTermination,
   GameView,
+  PoolStart,
   Result,
 } from './live-game.ts';
 export { gamePgn } from './pgn.ts';

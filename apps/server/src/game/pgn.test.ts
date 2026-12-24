@@ -17,6 +17,7 @@ function record(overrides: Partial<GameRecord>): GameRecord {
     players: { white: 'alice', black: 'bob' },
     initialFen: WHITE_TO_MOVE,
     clock: { initialSeconds: 600, incrementSeconds: 0 },
+    pool: null,
     status: 'started',
     moves: [],
     clockHistory: { white: [], black: [] },

@@ -152,7 +152,7 @@ Every game points at an exact pool version and calibration version; versions and
 | CalibrationVersion | version, points per pawn (per rating tier once split), published at | Immutable |
 | Seek | id, player, time control, eval band, opponent rating range, created at, status | Short-lived |
 | Pairing | id, the two players, each one's band and whether their redraw is used, time control, state, first-move deadline, created at; its draws (position and who has White), at most three and never the same position twice | Saved at every transition |
-| Game | id, white, black, starting FEN, position id, pool version, calibration version, each player's band, time control, status, moves (SAN), each side's clock history, result, termination (including aborted), match id, pairing id (links redraws) | Created when the game starts; updated while it is live |
+| Game | id, white, black, starting FEN, position id, pool version, calibration version, each player's band, time control, status, moves (SAN), each side's clock history, result, termination (including aborted), match id, pairing id (links redraws). Position id, pool version, bands and pairing id are all set, or none for a game not from the pool; calibration version arrives in Phase 4 | Created when the game starts; updated while it is live |
 | RatingEvent | game id, player, time control, rating before and after, deviation before and after, offset applied | Append-only |
 | Rating | player, time control, rating, deviation, volatility | Projection, rebuildable from events |
 | User | id, handle, email (absent if the Lichess account has none), created at, status, consecutive aborts | Mutable; email refreshed at every sign-in |

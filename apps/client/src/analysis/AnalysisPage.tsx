@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Config } from '@lichess-org/chessground/config';
 import type { Key } from '@lichess-org/chessground/types';
-import type { GameView } from '@off-book/protocol';
+import type { GameView, PositionView } from '@off-book/protocol';
 import { ChessGame, type Colour, type Promotion as Piece, type Square } from '@off-book/rules';
 
 import { type Account, getJson } from '../api.ts';
@@ -33,6 +33,8 @@ import {
 import { EvalGraph, type GraphState } from './EvalGraph.tsx';
 import { finalScore, GRAPH_NODES, graphPoints } from './graph.ts';
 import { MoveTree } from './MoveTree.tsx';
+import { repeatSearch } from './pool.ts';
+import { type CheckState, PoolEval } from './PoolEval.tsx';
 import {
   addMove,
   destsAt,
@@ -136,7 +138,9 @@ function Analysis({ game, you }: { readonly game: GameView; readonly you: Colour
   const [network, setNetwork] = useState<Network>('small');
   const [multipv, setMultipv] = useState(1);
   const [status, setStatus] = useState<EngineStatus | undefined>(undefined);
-  const [protocol, setProtocol] = useState<EngineProtocol | undefined>(undefined);
+  // With the network it runs, so work meant for one build is never given to the other.
+  const [engine, setEngine] = useState<{ protocol: EngineProtocol; network: Network } | undefined>(undefined);
+  const protocol = engine?.protocol;
   const [evaluation, setEvaluation] = useState<Eval | undefined>(undefined);
   useEffect(() => {
     if (!enabled || !supported) return () => {};
@@ -147,7 +151,7 @@ function Analysis({ game, you }: { readonly game: GameView; readonly you: Colour
       .then(started => {
         if (!current) return started.quit();
         quit = started.quit;
-        setProtocol(started.protocol);
+        setEngine({ protocol: started.protocol, network });
       })
       .catch(
         (error: unknown) =>
@@ -157,7 +161,7 @@ function Analysis({ game, you }: { readonly game: GameView; readonly you: Colour
     return () => {
       current = false;
       quit?.();
-      setProtocol(undefined);
+      setEngine(undefined);
       setEvaluation(undefined);
     };
   }, [enabled, network, supported]);
@@ -168,9 +172,32 @@ function Analysis({ game, you }: { readonly game: GameView; readonly you: Colour
   const cancelled = useRef(false);
   const threads = useMemo(() => defaultThreads(globalThis.navigator?.hardwareConcurrency), []);
 
-  // Live analysis of the position on the board, while the graph is not using the engine.
+  // The pool's eval of the starting position, and repeating its search on request (P3-13).
+  const [position, setPosition] = useState<PositionView | undefined>(undefined);
+  const positionId = game.pool?.positionId;
   useEffect(() => {
-    if (protocol === undefined || graph.state === 'running') return;
+    if (positionId === undefined) return;
+    void getJson<PositionView>(`/api/positions/${positionId}`).then(answer => {
+      if (answer.status === 200) setPosition(answer.body);
+    });
+  }, [positionId]);
+  const [check, setCheck] = useState<CheckState>({ state: 'idle' });
+  const checking = check.state === 'running';
+  useEffect(() => {
+    if (!checking || position === undefined || engine?.network !== 'full') return;
+    void repeatSearch(engine.protocol, position).then(evalCp =>
+      setCheck(evalCp === undefined ? { state: 'idle' } : { state: 'done', evalCp }),
+    );
+  }, [checking, position, engine]);
+  const startCheck = useCallback(() => {
+    setEnabled(true);
+    setNetwork('full');
+    setCheck({ state: 'running' });
+  }, []);
+
+  // Live analysis of the position on the board, while nothing else is using the engine.
+  useEffect(() => {
+    if (protocol === undefined || graph.state === 'running' || checking) return;
     setEvaluation(undefined);
     if (over !== undefined) {
       protocol.compute(undefined);
@@ -186,7 +213,7 @@ function Analysis({ game, you }: { readonly game: GameView; readonly you: Colour
       hashMb: HASH_MB,
       onEval: setEvaluation,
     });
-  }, [protocol, root, path, node.fen, multipv, over, graph.state, threads]);
+  }, [protocol, root, path, node.fen, multipv, over, graph.state, checking, threads]);
 
   const runGraph = useCallback(async () => {
     if (protocol === undefined) return;
@@ -220,7 +247,10 @@ function Analysis({ game, you }: { readonly game: GameView; readonly you: Colour
     protocol?.compute(undefined);
   }, [protocol]);
 
-  const points = useMemo(() => graphPoints(mainline(root), scores), [root, scores]);
+  const points = useMemo(
+    () => graphPoints(mainline(root), scores, position === undefined ? undefined : { cp: position.evalCp }),
+    [root, scores, position],
+  );
   const judgements = useMemo(() => {
     const map = new Map<number, Judgement>();
     for (const point of points) if (point.judgement !== undefined) map.set(point.ply, point.judgement);
@@ -260,10 +290,10 @@ function Analysis({ game, you }: { readonly game: GameView; readonly you: Colour
   // The engine's best moves as arrows (P2-28), for the position on the board only.
   const shapes = useMemo(
     () =>
-      enabled && over === undefined && graph.state !== 'running' && evaluation?.fen === node.fen
+      enabled && over === undefined && graph.state !== 'running' && !checking && evaluation?.fen === node.fen
         ? bestMoveShapes(evaluation)
         : [],
-    [enabled, over, graph.state, evaluation, node.fen],
+    [enabled, over, graph.state, checking, evaluation, node.fen],
   );
 
   const config = useMemo<Config>(
@@ -331,11 +361,15 @@ function Analysis({ game, you }: { readonly game: GameView; readonly you: Colour
         {supported ? (
           <Ceval
             enabled={enabled}
-            onToggle={() => setEnabled(on => !on)}
+            onToggle={() => {
+              setCheck({ state: 'idle' });
+              setEnabled(on => !on);
+            }}
             status={status}
             network={network}
             onNetwork={next => {
               cancelGraph();
+              setCheck({ state: 'idle' });
               setGraph({ state: 'idle' });
               setNetwork(next);
             }}
@@ -347,10 +381,24 @@ function Analysis({ game, you }: { readonly game: GameView; readonly you: Colour
             onPlay={uci =>
               play(uci.slice(0, 2) as Square, uci.slice(2, 4) as Square, uci[4] as Piece | undefined)
             }
-            busy={graph.state === 'running' ? 'Analysing the whole game…' : undefined}
+            busy={
+              graph.state === 'running'
+                ? 'Analysing the whole game…'
+                : checking
+                  ? 'Checking the pool’s eval…'
+                  : undefined
+            }
           />
         ) : (
           <p className="muted">This browser cannot run Stockfish here: it needs WebAssembly threads.</p>
+        )}
+        {position !== undefined && (
+          <PoolEval
+            position={position}
+            check={check}
+            onCheck={startCheck}
+            available={supported && graph.state !== 'running'}
+          />
         )}
         <MoveTree
           root={root}
@@ -374,7 +422,7 @@ function Analysis({ game, you }: { readonly game: GameView; readonly you: Colour
           onRun={() => void runGraph()}
           onCancel={cancelGraph}
           onSelect={ply => setTree(current => ({ ...current, path: mainlinePath(ply) }))}
-          available={protocol !== undefined}
+          available={protocol !== undefined && !checking}
         />
         <div className="button-row">
           <button

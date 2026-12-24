@@ -2,7 +2,7 @@
 
 import type { Colour } from '@off-book/rules';
 
-import type { ClockSettings, GameStatus, GameTermination, Result } from './live-game.ts';
+import type { ClockSettings, GameStatus, GameTermination, PoolStart, Result } from './live-game.ts';
 
 /** A game as saved: everything needed to rebuild it in memory. Instants are epoch milliseconds. */
 export interface GameRecord {
@@ -10,6 +10,8 @@ export interface GameRecord {
   readonly players: Readonly<Record<Colour, string>>;
   readonly initialFen: string;
   readonly clock: ClockSettings;
+  /** Null for a game that did not start from a pool position. */
+  readonly pool: PoolStart | null;
   readonly status: GameStatus;
   /** The moves in SAN from the starting FEN. */
   readonly moves: readonly string[];
