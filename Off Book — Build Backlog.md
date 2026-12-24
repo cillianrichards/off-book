@@ -111,7 +111,7 @@ Exit test: pool v1 is published, with every band intended for launch clearing D-
 **Pairing state machine**
 
 - [x] **P3-06 Pairing schema.** Players, band, positions drawn, redraw used per player, state and timer deadlines; consecutive aborts on `User`. *Needs D-03.* Built 24 December 2026: `pairing` and `pairing_draw`, with a store in PostgreSQL and in memory under one contract. Nothing calls it until P3-07 and P3-09.
-- [ ] **P3-07 Transition function.** The twelve transitions as a pure function from state and event to new state and effects. Clients send intents only.
+- [x] **P3-07 Transition function.** The twelve transitions as a pure function from state and event to new state and effects. Clients send intents only. Built 24 December 2026: `transition` and `startPairing` in the pairing module, with the last two rows as a return-to-lobby effect. Nothing in the server calls it yet.
 - [ ] **P3-08 Transition tests.** One test per row of the table, plus property tests: every pairing ends Finished or Aborted, never more than three positions, and redraws never add to the abort count.
 - [ ] **P3-09 First-move timers.** White's, then Black's, restarted on every redraw; deadlines persisted so a restart resumes them. Expiry counts an abort against the player who did not move.
 - [ ] **P3-10 Abort limit.** At three consecutive aborts the abort control is disabled, but an unused redraw still works. Any finished game resets both players' counters.

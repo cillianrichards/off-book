@@ -2,4 +2,15 @@
 // Other modules use it only through this file.
 
 export { PostgresPairingStore } from './postgres-store.ts';
+export {
+  ABORT_LIMIT,
+  type Context,
+  type Effect,
+  type NewPairing,
+  type PairingEvent,
+  type Refusal,
+  startPairing,
+  type Transition,
+  transition,
+} from './transition.ts';
 export type { Band, Draw, PairedPlayer, Pairing, PairingState, PairingStore } from './store.ts';
