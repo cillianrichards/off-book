@@ -268,3 +268,10 @@ describe('a position with Black to move', () => {
     assert.deepEqual(apply(moved, move('alice')).effects, [{ type: 'startClocks' }]);
   });
 });
+
+test('a game that could not be made ends the pairing without charging anyone (P3-17)', () => {
+  const result = apply(revealed, { type: 'gameFailed' });
+  assert.equal(result.pairing.state, 'aborted');
+  assert.deepEqual(result.effects, [{ type: 'returnToLobby', userIds: BOTH }]);
+  assert.equal(refusal(result.pairing, { type: 'gameFailed' }), 'notAllowed');
+});

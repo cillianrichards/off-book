@@ -118,6 +118,8 @@ export type Rejection =
   | 'notYourTurn'
   | 'illegal'
   | 'notAllowed'
+  /** The player has used all their aborts in a row, and must play (P3-10). */
+  | 'abortLimit'
   /** The server is shutting down cleanly; the client should reconnect and resend (P2-08). */
   | 'restarting'
   /** The opponent has not been gone long enough, or it is the claimer's own turn (P2-10). */

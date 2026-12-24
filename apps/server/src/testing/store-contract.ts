@@ -102,6 +102,10 @@ export function storeContract(store: () => GameStore, made: Set<string>): void {
     assert.ok(!started.includes(aborted.id));
   });
 
+  test('finds no games for a pairing that has none', async () => {
+    assert.deepEqual(await store().loadPaired('nothing1'), []);
+  });
+
   test('finds nothing for an unknown id', async () => {
     assert.equal(await store().load('Zz000000'), undefined);
   });

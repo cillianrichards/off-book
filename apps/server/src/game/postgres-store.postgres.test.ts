@@ -87,6 +87,7 @@ describe('PostgresGameStore', { skip }, () => {
       });
       await pooled.insert(record);
       assert.deepEqual(await pooled.load(record.id), record);
+      assert.deepEqual(await pooled.loadPaired('pairing1'), [record]);
       // The position must be one of the named version's, and the five columns come together.
       await assert.rejects(
         own.db.query('update game set pool_version = 2 where id = $1', [record.id]),

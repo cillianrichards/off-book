@@ -104,6 +104,14 @@ export class PostgresGameStore implements GameStore {
     return rows.map(recordOf);
   }
 
+  async loadPaired(pairingId: string): Promise<GameRecord[]> {
+    const { rows } = await this.#pool.query<GameRow>(
+      'select * from game where pairing_id = $1 order by created_at',
+      [pairingId],
+    );
+    return rows.map(recordOf);
+  }
+
   // The columns a game changes as it is played, in the order both statements use.
   #state(record: GameRecord): unknown[] {
     return [

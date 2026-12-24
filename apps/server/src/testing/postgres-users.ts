@@ -36,5 +36,6 @@ export function withPlayers(store: GameStore, pool: Pool, made: Set<string>): Ga
     update: record => store.update(record),
     load: id => store.load(id),
     loadStarted: () => store.loadStarted(),
+    loadPaired: pairingId => store.loadPaired(pairingId),
   };
 }

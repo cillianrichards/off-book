@@ -27,9 +27,16 @@ import { devPositionRoutes } from './dev-seed.ts';
 import { Bus } from './bus.ts';
 import { challengeRoutes, Challenges, PostgresChallengeStore } from './challenges/index.ts';
 import { type GameEvent, GameService, PostgresGameStore } from './game/index.ts';
-import { findPosition, positionRoutes } from './catalogue/index.ts';
+import { findPosition, PostgresCatalogue, positionRoutes } from './catalogue/index.ts';
 import { PostgresLiveGamesLock } from './live-games-lock.ts';
 import { errorFields, jsonLog as log } from './log.ts';
+import {
+  connectPairings,
+  drawPosition,
+  pairingGames,
+  PairingService,
+  PostgresPairingStore,
+} from './pairing/index.ts';
 import { type Authenticate, startServer } from './server.ts';
 import { realTime } from './time.ts';
 
@@ -56,6 +63,10 @@ function portFromEnvironment(): number {
   return port;
 }
 
+// A player is told only whether it is the limit that stops them.
+const refused = (refusal: string | undefined) =>
+  refusal === undefined ? undefined : refusal === 'abortLimit' ? 'abortLimit' : 'notAllowed';
+
 export async function run(options: RunOptions): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL;
   if (databaseUrl === undefined || databaseUrl === '')
@@ -66,16 +77,32 @@ export async function run(options: RunOptions): Promise<void> {
   // An idle connection that fails is replaced by the pool; without a listener the error would crash us.
   pool.on('error', error => log.warn('database connection lost', errorFields(error)));
   const accounts = new PostgresAccountStore(pool);
-  const games = new GameService({
+  const bus = new Bus<GameEvent>(log);
+  const pairingStore = new PostgresPairingStore(pool);
+  const catalogue = new PostgresCatalogue(pool);
+  const position = findPosition(pool);
+  const games: GameService = new GameService({
     time: realTime,
     log,
     store: new PostgresGameStore(pool),
-    // Nothing listens yet: rating (Phase 4) and fair play (Phase 5) will.
-    bus: new Bus<GameEvent>(log),
+    // Pairings listen; rating (Phase 4) and fair play (Phase 5) will too.
+    bus,
+    pairedAbort: ({ pairingId, positionId }, userId) =>
+      pairings.abort(pairingId, positionId, userId).then(refused),
     ...(options.saveDelayMs === undefined ? {} : { saveDelayMs: options.saveDelayMs }),
     waitForResume: true,
     preferencesOf: userId => accounts.preferences(userId),
   });
+  const pairings: PairingService = new PairingService({
+    time: realTime,
+    log,
+    store: pairingStore,
+    counts: accounts,
+    games: pairingGames(games, position),
+    redraw: players => drawPosition(players, { catalogue, store: pairingStore }),
+    waitForResume: true,
+  });
+  connectPairings(bus, pairings, log);
   const publicUrl = publicUrlFromEnvironment(port);
   const lichessUrl = process.env.LICHESS_URL ?? 'https://lichess.org';
   const signIn = new SignIn({
@@ -115,7 +142,7 @@ export async function run(options: RunOptions): Promise<void> {
       }),
       challengeRoutes(challenges, authenticate, publicUrl),
       devPositionRoutes({ enabled: devSignIn }),
-      positionRoutes(findPosition(pool)),
+      positionRoutes(position),
     ],
     handleOf: async userId => (await accounts.userById(userId))?.handle,
     publicUrl,
@@ -137,7 +164,10 @@ export async function run(options: RunOptions): Promise<void> {
     waiting.abort();
     try {
       await acquiring.catch(() => false);
+      // No first-move timer may fire while games are being saved.
+      await pairings.stop();
       await games.shutdown();
+      await pairings.stop();
       // Saved: let the next process take the games before this one finishes closing.
       await lock.release();
       await server.close();
@@ -158,5 +188,8 @@ export async function run(options: RunOptions): Promise<void> {
   });
 
   acquiring = lock.acquire(waiting.signal);
-  if ((await acquiring) && !stopping) await games.resume();
+  if ((await acquiring) && !stopping) {
+    await games.resume();
+    await pairings.resume();
+  }
 }

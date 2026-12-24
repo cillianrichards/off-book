@@ -25,7 +25,9 @@ export type PairingEvent =
    * The game service aborted a game in play: its clock ran out while the server was down. Neither player
    * is charged, and their counters stay as they were.
    */
-  | { readonly type: 'gameAborted' };
+  | { readonly type: 'gameAborted' }
+  /** There is no game to make a first move in: it could not be created. Nobody is charged (P3-17). */
+  | { readonly type: 'gameFailed' };
 
 export interface Context {
   /** When the event happened, in epoch milliseconds. */
@@ -115,6 +117,15 @@ export function transition(pairing: Pairing, event: PairingEvent, context: Conte
     return {
       ok: true,
       pairing: { ...pairing, state: 'aborted' },
+      effects: [{ type: 'returnToLobby', userIds }],
+    };
+  }
+
+  if (event.type === 'gameFailed') {
+    if (state === 'finished' || state === 'aborted') return refuse('notAllowed');
+    return {
+      ok: true,
+      pairing: { ...pairing, state: 'aborted', firstMoveDeadline: null },
       effects: [{ type: 'returnToLobby', userIds }],
     };
   }

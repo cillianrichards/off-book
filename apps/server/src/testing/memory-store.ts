@@ -40,6 +40,14 @@ export class MemoryGameStore implements GameStore {
       .map(copy);
   }
 
+  async loadPaired(pairingId: string): Promise<GameRecord[]> {
+    this.#check();
+    return [...this.#rows.values()]
+      .filter(record => record.pool?.pairingId === pairingId)
+      .toSorted((a, b) => a.createdAt - b.createdAt)
+      .map(copy);
+  }
+
   /** The saved record, without going through the async interface. */
   saved(id: string): GameRecord | undefined {
     return this.#rows.get(id);

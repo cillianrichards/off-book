@@ -35,7 +35,10 @@ function setUp(store = new MemoryPairingStore(), time = new FakeTime()) {
       start: async (_, draw) => void done.push(`start ${draw.positionId}`),
       abort: async (_, draw) => void done.push(`abort ${draw.positionId}`),
       startClocks: async () => void done.push('clocks'),
+      state: async () => ({ status: 'started', moves: 0 }),
+      unfinished: async () => [],
     },
+    redraw: async () => ({ positionId: '2', whiteId: 'bob', turn: 'white' }),
   });
   const advance = async (ms: number) => {
     time.advance(ms);

@@ -1,6 +1,6 @@
 // The game module: live games, their moves and clocks. Other modules use it only through this file.
 
-export type { GameBus, GameEvent } from './events.ts';
+export type { GameBus, GameEvent, GamePairing } from './events.ts';
 export { GAME_ID, newGameId } from './ids.ts';
 export type {
   ClockReading,
@@ -23,6 +23,7 @@ export type {
   CreatedGame,
   GameServiceOptions,
   Join,
+  PairedGame,
   PlayerSocket,
 } from './service.ts';
 export type { GameRecord, GameStore } from './store.ts';

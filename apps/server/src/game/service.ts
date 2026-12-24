@@ -7,9 +7,10 @@ import { DEFAULT_PREFERENCES, type Preferences } from '@off-book/protocol';
 
 import { errorFields, type Log } from '../log.ts';
 import type { Time, Timer } from '../time.ts';
-import type { GameBus, GameEvent } from './events.ts';
+import type { GameBus, GameEvent, GamePairing } from './events.ts';
 import { newGameId } from './ids.ts';
 import {
+  type GameStatus,
   type ClockSettings,
   type Ending,
   type GameView,
@@ -56,6 +57,13 @@ export type CreatedGame =
   | { readonly ok: true; readonly id: string }
   | { readonly ok: false; readonly error: string };
 
+/** How far one game of a pairing has got (P3-17). */
+export interface PairedGame {
+  readonly positionId: string;
+  readonly status: GameStatus;
+  readonly moves: number;
+}
+
 export interface GameServiceOptions {
   readonly time: Time;
   readonly log: Log;
@@ -69,6 +77,14 @@ export interface GameServiceOptions {
    * live-games lock must not load a game, even to show it, or it would hold a copy it does not own.
    */
   readonly waitForResume?: boolean;
+  /**
+   * A player's abort of a paired game, which is the pairing's to decide (P3-17): it ends the game with
+   * `abortPaired` if it allows it, or says why not. Without this, a paired game aborts like any other.
+   */
+  readonly pairedAbort?: (
+    pairing: GamePairing,
+    userId: string,
+  ) => Promise<'abortLimit' | 'notAllowed' | undefined>;
   /** A player's preferences, for claiming a threefold repetition for them (P2-23); lila's defaults if absent. */
   readonly preferencesOf?: (userId: string) => Promise<Preferences>;
 }
@@ -108,6 +124,7 @@ export class GameService {
   readonly #store: GameStore;
   readonly #bus: GameBus;
   readonly #saveDelayMs: number;
+  readonly #pairedAbort: GameServiceOptions['pairedAbort'];
   readonly #preferencesOf: ((userId: string) => Promise<Preferences>) | undefined;
   readonly #games = new Map<string, Entry>();
   readonly #startedAt: number;
@@ -123,6 +140,7 @@ export class GameService {
     this.#bus = options.bus;
     this.#saveDelayMs = options.saveDelayMs ?? SAVE_DELAY_MS;
     this.#preferencesOf = options.preferencesOf;
+    this.#pairedAbort = options.pairedAbort;
     this.#startedAt = this.#time.now();
     this.#loaded = new Promise(resolve => {
       this.#resolveLoaded = resolve;
@@ -201,6 +219,37 @@ export class GameService {
     if (!(await this.#whenLoaded())) return undefined;
     const live = this.#games.get(id);
     return live !== undefined ? live.game.toRecord() : this.#store.load(id);
+  }
+
+  /** Every game of a pairing, as far as it has got. */
+  async pairedGames(pairingId: string): Promise<PairedGame[]> {
+    if (!(await this.#whenLoaded())) throw new Error('The server stopped before loading its games');
+    const saved = await this.#store.loadPaired(pairingId);
+    return saved.map(record => {
+      const live = this.#games.get(record.id);
+      const { pool, status, moves } = live === undefined ? record : live.game.toRecord();
+      return { positionId: (pool as PoolStart).positionId, status, moves: moves.length };
+    });
+  }
+
+  /** The pairing and position of every paired game still being played. */
+  async startedPairedGames(): Promise<GamePairing[]> {
+    if (!(await this.#whenLoaded())) return [];
+    return [...this.#games.values()].flatMap(({ game }) =>
+      game.status === 'started' && game.pool !== undefined ? [pairingOf(game.pool)] : [],
+    );
+  }
+
+  /** Ends a paired game as aborted, if it is still being played. */
+  async abortPaired({ pairingId, positionId }: GamePairing): Promise<void> {
+    if (!(await this.#whenLoaded())) return;
+    for (const entry of this.#games.values()) {
+      const { pool } = entry.game;
+      if (pool?.pairingId !== pairingId || pool.positionId !== positionId) continue;
+      const ending = entry.game.cancel(this.#time.now());
+      if (ending !== undefined) this.#finish(entry, ending);
+    }
+    await this.settled();
   }
 
   async join(id: string, userId: string): Promise<Join> {
@@ -325,6 +374,15 @@ export class GameService {
         else if (outcome.kind === 'flagged') this.#finish(entry, this.#timeRanOut(entry, now));
         else {
           const { ply, san, uci, fen, clock } = outcome;
+          if (game.pool !== undefined && game.ply <= 2) {
+            this.#bus.publish({
+              type: 'game.firstMove',
+              gameId: game.id,
+              userId: game.players[colour],
+              pairing: pairingOf(game.pool),
+              at: now,
+            });
+          }
           const played: ServerMessage = {
             t: 'move',
             ply,
@@ -356,7 +414,22 @@ export class GameService {
         break;
       }
       case 'abort': {
-        const ending = game.abort(colour, now);
+        const pairedAbort = this.#pairedAbort;
+        if (game.pool !== undefined && pairedAbort !== undefined && game.movesBy(colour) === 0) {
+          // Asked at once, so the pairing hears of it in order with any move.
+          void pairedAbort(pairingOf(game.pool), game.players[colour]).then(
+            refusal => {
+              if (refusal !== undefined) socket.send({ t: 'rejected', reason: refusal, ply: game.ply });
+            },
+            (error: unknown) => {
+              this.#log.error('a paired abort failed', { game: game.id, ...errorFields(error) });
+              socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
+            },
+          );
+          break;
+        }
+        const ending =
+          pairedAbort === undefined || game.pool === undefined ? game.abort(colour, now) : undefined;
         if (ending === undefined) socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
         else this.#finish(entry, ending);
         break;
@@ -507,7 +580,12 @@ export class GameService {
     const clock = game.clockAt(now);
     entry.unpublished.push(
       ending.status === 'aborted'
-        ? { type: 'game.aborted', gameId: game.id, at: now }
+        ? {
+            type: 'game.aborted',
+            gameId: game.id,
+            ...(game.pool === undefined ? {} : { pairing: pairingOf(game.pool) }),
+            at: now,
+          }
         : {
             type: 'game.finished',
             gameId: game.id,
@@ -517,6 +595,7 @@ export class GameService {
             moveCount: game.ply,
             clock: { remaining: { white: clock.white, black: clock.black }, history: game.clockHistory },
             positionId: game.pool?.positionId ?? null,
+            ...(game.pool === undefined ? {} : { pairing: pairingOf(game.pool) }),
             at: now,
           },
     );
@@ -586,4 +665,8 @@ export class GameService {
   #broadcast(entry: Entry, message: ServerMessage): void {
     for (const socket of [...entry.sockets.white, ...entry.sockets.black]) socket.send(message);
   }
+}
+
+function pairingOf({ pairingId, positionId }: PoolStart): GamePairing {
+  return { pairingId, positionId };
 }

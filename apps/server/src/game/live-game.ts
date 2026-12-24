@@ -439,10 +439,13 @@ export class LiveGame {
     const offer = this.#takebackOffer;
     if (offer !== undefined && offer.by === other(colour)) {
       const plies = acceptedPlies(this.ply, offer.at, this.#moverOf(offer.at) === colour);
+      if (this.#wouldUnmove(plies)) return undefined;
       this.#takeBack(plies, now);
       return { kind: 'taken', plies };
     }
-    if (offer !== undefined || this.ply < 2) return undefined;
+    // One's own last move goes, and the reply too if it is one's turn again.
+    if (offer !== undefined || this.ply < 2 || this.#wouldUnmove(this.turn === colour ? 2 : 1))
+      return undefined;
     const declined = this.#takebackDeclines[colour];
     const waitMs = Math.min(declined.count, 10) ** 2 * 10_000;
     if (declined.count > 0 && now - declined.last < waitMs) return undefined;
@@ -459,6 +462,18 @@ export class LiveGame {
     declines.count += 1;
     declines.last = now;
     return true;
+  }
+
+  // In a game from the pool, each side's first move has settled the pairing (abort rights, first-move
+  // timers), so it cannot be taken back.
+  #wouldUnmove(plies: number): boolean {
+    return this.pool !== undefined && this.ply - plies < 2;
+  }
+
+  /** Ends the game as aborted on its pairing's say-so: a redraw, a counted abort or a timeout (P3-17). */
+  cancel(now: number): Ending | undefined {
+    if (this.#ending !== undefined) return undefined;
+    return this.#end({ status: 'aborted', termination: 'aborted' }, now);
   }
 
   // Takes moves back by replaying the game without them. Nobody gets time back, and offers lapse.

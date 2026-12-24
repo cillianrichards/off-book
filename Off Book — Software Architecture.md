@@ -118,6 +118,7 @@ A redraw is a player's first abort in a pairing and loops back to a new position
 | First move made | Second mover moves | — | Playing | Both clocks start |
 | Playing | Mate, resignation, flag, stalemate, draw by agreement, repetition, 50-move rule, insufficient material, or abandonment | — | Finished | Save the result; rate; reset both players' abort counters; emit `game.finished` |
 | Playing | The game service aborts the game, its clock having run out while the server was down | — | Aborted | No abort counted and no counter reset; both players return to the lobby |
+| Position revealed | The game cannot be created | — | Aborted | No abort counted; both players return to the lobby |
 | Aborted | — | — | Seeking | Emit `game.aborted`; both players return to the lobby |
 | Finished | — | — | Seeking | Both players return to the lobby |
 
@@ -283,6 +284,8 @@ Build the riskiest part first. Whether a pool exists at all is the one question 
 **Decided (24 December 2026):** the draw leaves out the last 300 positions each player has had (D-05): a month at ten games a day, counted in positions rather than days. Positions are matched by FEN, so a new pool version does not bring one back (P3-11).
 
 **Decided (24 December 2026):** the first mover is the side to move in the drawn position, not White: about half the pool has Black to move. The first-move timer, the abort rights and the table above follow the side to move (correcting P3-07 to P3-09).
+
+**Decided (24 December 2026):** how games and pairings are kept together (P3-17). The game service tells the pairing of each first move as it is received, before it is saved, and the pairing judges lateness by when the move arrived. After a restart the pairing follows its game, a changed or expired first-move timer starts in full, and nobody is charged for a fault of the server's. In a game from the pool a takeback cannot undo either side's first move, unlike Lichess, since that move has settled the abort rights and timers.
 
 1. **How long before a seek widens?** Too short and nobody gets the band they asked for; too long and the second player online leaves before the first is matched.
 2. **How do you concentrate players in time?** With one time control and no engine opponents, the number of people online at the same moment decides everything. Scheduled sessions, arenas or notifications when someone is seeking are the usual levers.

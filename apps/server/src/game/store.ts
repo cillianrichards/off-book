@@ -36,4 +36,6 @@ export interface GameStore {
   load(id: string): Promise<GameRecord | undefined>;
   /** Every game still being played, oldest first, to reload after a restart. */
   loadStarted(): Promise<GameRecord[]>;
+  /** Every game of a pairing, oldest first: one for each position it has drawn (P3-17). */
+  loadPaired(pairingId: string): Promise<GameRecord[]>;
 }
