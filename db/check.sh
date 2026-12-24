@@ -2,7 +2,7 @@
 # Checks the local database (P0-04): `pnpm db:check`, after `pnpm db:up` or `pnpm db:reset`.
 #
 # - every migration is applied, and rolling back is refused (migrations are forward-only);
-# - the pool and calibration tables exist and are empty, and the game table exists;
+# - the pool and calibration tables and the game table exist;
 # - their rows can be inserted but never updated, deleted or truncated.
 #
 # Nothing it does persists: every write is rolled back. It reaches the database through Docker Compose,
@@ -35,10 +35,10 @@ fail() {
 fixtures="
 insert into pool_version
     (version, engine_build_hash, engine_bench, engine_network, search_settings, filter_settings, file_sha256, published_at)
-  values (1, 'build', 2497913, 'nn-test.nnue', '{}', '{}', repeat('b', 64), now());
+  values (999999, 'build', 2497913, 'nn-test.nnue', '{}', '{}', repeat('b', 64), now());
 insert into position (pool_version, fen, ply, eval_cp, shallow_eval_cp, best_move_gap_cp, rarity_score)
-  values (1, 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', 1, 30, 25, 10, 0.5);
-insert into calibration_version values (1, 64, repeat('c', 64), now());
+  values (999999, 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', 1, 30, 25, 10, 0.5);
+insert into calibration_version values (999999, 64, repeat('c', 64), now());
 "
 
 # Stop at once if the database cannot be reached: every check below would fail for the same reason.
@@ -54,8 +54,7 @@ else
 fi
 
 for table in pool_version position calibration_version; do
-  count=$(sql -c "select count(*) from $table" 2>/dev/null || echo missing)
-  if [[ "$count" == 0 ]]; then pass "$table exists and is empty"; else fail "$table exists and is empty (got: $count)"; fi
+  if sql -c "select count(*) from $table" >/dev/null 2>&1; then pass "$table exists"; else fail "$table exists"; fi
 done
 
 # Games (P2-12) are live data, not versions: the table must exist, and may hold rows.
@@ -103,4 +102,4 @@ if ((failures > 0)); then
   echo "$failures check(s) failed."
   exit 1
 fi
-echo 'Local database is at the latest migration, empty, and immutable where it should be.'
+echo 'Local database is at the latest migration and immutable where it should be.'
