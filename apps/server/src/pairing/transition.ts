@@ -120,11 +120,13 @@ export function transition(pairing: Pairing, event: PairingEvent, context: Conte
   }
 
   // Everything else happens while a first move is awaited.
-  if ((state !== 'revealed' && state !== 'whiteMoved') || firstMoveDeadline === null)
+  if ((state !== 'revealed' && state !== 'firstMoved') || firstMoveDeadline === null)
     return refuse('notAllowed');
 
+  // The side to move in the drawn position goes first, whichever colour that is.
   const black = userIds.find(userId => userId !== draw.whiteId)!;
-  const toMove = state === 'revealed' ? draw.whiteId : black;
+  const [first, second] = draw.turn === 'white' ? [draw.whiteId, black] : [black, draw.whiteId];
+  const toMove = state === 'revealed' ? first : second;
 
   const aborted = (userId: string): Transition => ({
     ok: true,
@@ -149,7 +151,7 @@ export function transition(pairing: Pairing, event: PairingEvent, context: Conte
     return state === 'revealed'
       ? {
           ok: true,
-          pairing: { ...pairing, state: 'whiteMoved', firstMoveDeadline: context.now + context.firstMoveMs },
+          pairing: { ...pairing, state: 'firstMoved', firstMoveDeadline: context.now + context.firstMoveMs },
           effects: [],
         }
       : {
@@ -160,7 +162,7 @@ export function transition(pairing: Pairing, event: PairingEvent, context: Conte
   }
 
   // Only a player who has not yet made their first move may abort.
-  if (state === 'whiteMoved' && event.userId !== black) return refuse('notAllowed');
+  if (state === 'firstMoved' && event.userId !== second) return refuse('notAllowed');
 
   if (player.redrawUsed) {
     if ((context.consecutiveAborts.get(player.userId) ?? 0) >= ABORT_LIMIT) return refuse('abortLimit');

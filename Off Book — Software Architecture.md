@@ -107,15 +107,15 @@ A redraw is a player's first abort in a pairing and loops back to a new position
 
 | From | Event | Guard | To | Effects |
 | --- | --- | --- | --- | --- |
-| Seeking | Compatible seek found, or wait elapsed | — | Position revealed | Create pairing and game; draw position; start White's first-move timer |
+| Seeking | Compatible seek found, or wait elapsed | — | Position revealed | Create pairing and game; draw position; start the first-move timer of the side to move in the position |
 | Position revealed | Either player aborts | That player's redraw unused | Position revealed | New game, same pairing and band; redraw marked used; not counted as an abort |
 | Position revealed | Either player aborts | Redraw used; player below abort limit | Aborted | Abort counted for that player |
-| Position revealed | White's first-move timer expires | — | Aborted | Abort counted for White |
-| Position revealed | White moves | — | White has moved | Start Black's first-move timer |
-| White has moved | Black aborts | Black's redraw unused | Position revealed | As the redraw above |
-| White has moved | Black aborts | Redraw used; Black below abort limit | Aborted | Abort counted for Black |
-| White has moved | Black's first-move timer expires | — | Aborted | Abort counted for Black |
-| White has moved | Black moves | — | Playing | Both clocks start |
+| Position revealed | First mover's timer expires | — | Aborted | Abort counted for the first mover |
+| Position revealed | First mover moves | — | First move made | Start the second mover's first-move timer |
+| First move made | Second mover aborts | Their redraw unused | Position revealed | As the redraw above |
+| First move made | Second mover aborts | Redraw used; below abort limit | Aborted | Abort counted for them |
+| First move made | Second mover's timer expires | — | Aborted | Abort counted for them |
+| First move made | Second mover moves | — | Playing | Both clocks start |
 | Playing | Mate, resignation, flag, stalemate, draw by agreement, repetition, 50-move rule, insufficient material, or abandonment | — | Finished | Save the result; rate; reset both players' abort counters; emit `game.finished` |
 | Playing | The game service aborts the game, its clock having run out while the server was down | — | Aborted | No abort counted and no counter reset; both players return to the lobby |
 | Aborted | — | — | Seeking | Emit `game.aborted`; both players return to the lobby |
@@ -126,7 +126,7 @@ A redraw is a player's first abort in a pairing and loops back to a new position
 - **Abort limit.** A player at three consecutive aborts may still use an unused redraw, but the abort control is disabled; they must play that game.
 - **Who may abort.** Only a player who has not yet made their first move. Once Black has moved, neither player can abort: the game ends by a chess result, unless a server outage aborts it.
 - **Late and stale intents.** An intent names the draw it is about, so an abort sent just as the other player redraws never falls on the new position. A move or abort that arrives once the first-move timer has run out is refused, and the timeout applies, as a move arriving after a flag is not played.
-- **Disconnection.** Before Black's first move, a disconnected player simply runs out their first-move timer. During play, their clock keeps running; after a grace period the opponent may claim a win or a draw (abandonment). As in lila, the grace is 30 seconds times 1 for bullet, 2 for blitz, 4 for rapid (two minutes at 10+0) and 10 for classical, halved when the player who left is four points of material down and never under 10 seconds; a claim needs both sides to have moved, and is allowed only while it is the gone player's turn. A claimed win is a draw if the claimer could never have mated. A flag still loses unless the opponent has insufficient material, in which case it is a draw.
+- **Disconnection.** Before both first moves are made, a disconnected player simply runs out their first-move timer. During play, their clock keeps running; after a grace period the opponent may claim a win or a draw (abandonment). As in lila, the grace is 30 seconds times 1 for bullet, 2 for blitz, 4 for rapid (two minutes at 10+0) and 10 for classical, halved when the player who left is four points of material down and never under 10 seconds; a claim needs both sides to have moved, and is allowed only while it is the gone player's turn. A claimed win is a draw if the claimer could never have mated. A flag still loses unless the opponent has insufficient material, in which case it is a draw.
 - **Server restarts.** Every transition is a status change, so states and timer deadlines are saved to PostgreSQL as soon as it happens, and a restarted process resumes each pairing where it was. A first move is never lost to a crash, so the first-move timer cannot charge an abort the player did not earn. As on Lichess, a clean shutdown gives the side to move 20 seconds and the other side 10, and clock time lost to a crash is not given back.
 - **First-move timer.** 30 seconds for each player. It is not time for analysis. A deadline that passes while the server is down starts again in full when it returns, so that nobody is charged for an outage.
 - **Parameters to set:** how long a seek waits before widening. The disconnection grace is lila's (D-05).
@@ -151,7 +151,7 @@ Every game points at an exact pool version and calibration version; versions and
 | Position | id, pool version, FEN, ply (the earliest any game reached it at), eval, shallow eval, best-move gap, rarity score (share of games reaching it) | Immutable |
 | CalibrationVersion | version, points per pawn (per rating tier once split), published at | Immutable |
 | Seek | id, player, time control, eval band, opponent rating range, created at, status | Short-lived |
-| Pairing | id, the two players, each one's band and whether their redraw is used, time control, state, first-move deadline, created at; its draws (position and who has White), at most three and never the same position twice | Saved at every transition |
+| Pairing | id, the two players, each one's band and whether their redraw is used, time control, state, first-move deadline, created at; its draws (position, who has White and who is to move), at most three and never the same position twice | Saved at every transition |
 | Game | id, white, black, starting FEN, position id, pool version, calibration version, each player's band, time control, status, moves (SAN), each side's clock history, result, termination (including aborted), match id, pairing id (links redraws). Position id, pool version, bands and pairing id are all set, or none for a game not from the pool; calibration version arrives in Phase 4 | Created when the game starts; updated while it is live |
 | RatingEvent | game id, player, time control, rating before and after, deviation before and after, offset applied | Append-only |
 | Rating | player, time control, rating, deviation, volatility | Projection, rebuildable from events |
@@ -281,6 +281,8 @@ Build the riskiest part first. Whether a pool exists at all is the one question 
 **Decided (24 December 2026):** each player has 30 seconds for their first move (D-05), as Lichess gives in rapid games outside tournaments; players are not meant to spend long analysing before they play. A first-move deadline that passed while the server was down starts again in full, charging nobody (P3-09).
 
 **Decided (24 December 2026):** the draw leaves out the last 300 positions each player has had (D-05): a month at ten games a day, counted in positions rather than days. Positions are matched by FEN, so a new pool version does not bring one back (P3-11).
+
+**Decided (24 December 2026):** the first mover is the side to move in the drawn position, not White: about half the pool has Black to move. The first-move timer, the abort rights and the table above follow the side to move (correcting P3-07 to P3-09).
 
 1. **How long before a seek widens?** Too short and nobody gets the band they asked for; too long and the second player online leaves before the first is matched.
 2. **How do you concentrate players in time?** With one time control and no engine opponents, the number of people online at the same moment decides everything. Scheduled sessions, arenas or notifications when someone is seeking are the usual levers.

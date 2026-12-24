@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import type { Pairing } from './store.ts';
+import type { Draw, Pairing } from './store.ts';
 import { ABORT_LIMIT, type Context, type PairingEvent, startPairing, transition } from './transition.ts';
 
 const at = (now: number, aborts: Record<string, number> = {}): Context => ({
@@ -12,9 +12,9 @@ const at = (now: number, aborts: Record<string, number> = {}): Context => ({
   firstMoveMs: 30_000,
   consecutiveAborts: new Map(Object.entries(aborts)),
 });
-const FIRST = { positionId: '1', whiteId: 'alice' };
-const SECOND = { positionId: '2', whiteId: 'bob' };
-const THIRD = { positionId: '3', whiteId: 'alice' };
+const FIRST: Draw = { positionId: '1', whiteId: 'alice', turn: 'white' };
+const SECOND: Draw = { positionId: '2', whiteId: 'bob', turn: 'white' };
+const THIRD: Draw = { positionId: '3', whiteId: 'alice', turn: 'white' };
 const BOTH = ['alice', 'bob'];
 
 const NEW = {
@@ -49,8 +49,8 @@ const refusal = (pairing: Pairing, event: PairingEvent, context = at(1000)) => {
   return result.ok ? undefined : result.reason;
 };
 
-const whiteMoved = apply(revealed, move('alice')).pairing;
-const playing = apply(whiteMoved, move('bob')).pairing;
+const firstMoved = apply(revealed, move('alice')).pairing;
+const playing = apply(firstMoved, move('bob')).pairing;
 
 const countedAbort = (userId: string, draw = FIRST) => [
   { type: 'abortGame', draw },
@@ -101,13 +101,13 @@ describe('each row of the table', () => {
 
   test('revealed, White moves: Black’s timer starts', () => {
     const result = apply(revealed, move('alice'), at(5000));
-    assert.equal(result.pairing.state, 'whiteMoved');
+    assert.equal(result.pairing.state, 'firstMoved');
     assert.equal(result.pairing.firstMoveDeadline, 35_000);
     assert.deepEqual(result.effects, []);
   });
 
   test('White has moved, Black aborts with a redraw unused: a new position', () => {
-    const result = apply(whiteMoved, abort('bob'));
+    const result = apply(firstMoved, abort('bob'));
     assert.equal(result.pairing.state, 'revealed');
     assert.deepEqual(result.effects, redraw);
   });
@@ -121,13 +121,13 @@ describe('each row of the table', () => {
   });
 
   test('White has moved, Black’s timer expires: aborted and counted against Black', () => {
-    const result = apply(whiteMoved, timeout, at(31_000));
+    const result = apply(firstMoved, timeout, at(31_000));
     assert.equal(result.pairing.state, 'aborted');
     assert.deepEqual(result.effects, countedAbort('bob'));
   });
 
   test('White has moved, Black moves: both clocks start', () => {
-    const result = apply(whiteMoved, move('bob'));
+    const result = apply(firstMoved, move('bob'));
     assert.equal(result.pairing.state, 'playing');
     assert.equal(result.pairing.firstMoveDeadline, null);
     assert.deepEqual(result.effects, [{ type: 'startClocks' }]);
@@ -178,11 +178,11 @@ describe('the rules the table relies on', () => {
 
   test('refuses moving out of turn, aborting after moving, strangers and repeats', () => {
     assert.equal(refusal(revealed, move('bob')), 'notAllowed');
-    assert.equal(refusal(whiteMoved, abort('alice')), 'notAllowed');
+    assert.equal(refusal(firstMoved, abort('alice')), 'notAllowed');
     assert.equal(refusal(revealed, abort('carol')), 'notAllowed');
     assert.equal(refusal(revealed, abort('alice', 1, FIRST)), 'positionAlreadyDrawn');
     assert.equal(refusal(revealed, finished), 'notAllowed');
-    assert.equal(refusal(whiteMoved, outage), 'notAllowed');
+    assert.equal(refusal(firstMoved, outage), 'notAllowed');
     assert.equal(refusal(playing, abort('alice')), 'notAllowed');
   });
 });
@@ -190,8 +190,12 @@ describe('the rules the table relies on', () => {
 /** Every event worth sending a pairing: each player, each intent, current and stale, on time and late. */
 function everyStep(pairing: Pairing): { event: PairingEvent; now: number }[] {
   const draw = pairing.draws.length;
-  const next = { positionId: String(draw + 1), whiteId: draw % 2 === 0 ? 'alice' : 'bob' };
-  const flipped = { ...next, whiteId: next.whiteId === 'alice' ? 'bob' : 'alice' };
+  const next = {
+    positionId: String(draw + 1),
+    whiteId: draw % 2 === 0 ? 'alice' : 'bob',
+    turn: draw % 2 === 0 ? 'white' : 'black',
+  } as const;
+  const flipped = { ...next, turn: next.turn === 'white' ? 'black' : 'white' } as const;
   const intents = BOTH.flatMap(userId =>
     [draw, draw - 1].flatMap(number => [
       move(userId, number),
@@ -245,4 +249,22 @@ describe('over every sequence of events', () => {
         assert.ok(endings > 0);
       });
     }
+});
+
+describe('a position with Black to move', () => {
+  const blackToMove = startPairing({ ...NEW, draw: { ...FIRST, turn: 'black' } }, at(0)).pairing;
+
+  test('gives Black, here Bob, the first timer, and White the second', () => {
+    assert.equal(refusal(blackToMove, move('alice')), 'notAllowed');
+    assert.deepEqual(
+      apply(blackToMove, timeout, at(30_000)).effects,
+      countedAbort('bob', blackToMove.draws[0]),
+    );
+    const moved = apply(blackToMove, move('bob'), at(5000)).pairing;
+    assert.equal(moved.firstMoveDeadline, 35_000);
+    // Bob has moved, so only Alice may abort or be timed out.
+    assert.equal(refusal(moved, abort('bob')), 'notAllowed');
+    assert.equal(apply(moved, abort('alice')).pairing.state, 'revealed');
+    assert.deepEqual(apply(moved, move('alice')).effects, [{ type: 'startClocks' }]);
+  });
 });

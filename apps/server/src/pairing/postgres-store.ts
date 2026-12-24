@@ -1,5 +1,6 @@
 // The pairing module's tables in PostgreSQL (P3-06). The schema belongs to the migrations.
 
+import type { Colour } from '@off-book/rules';
 import type { Pool, PoolClient } from 'pg';
 
 import type { Band, Pairing, PairingState, PairingStore } from './store.ts';
@@ -19,13 +20,15 @@ interface Row {
   created_at: Date;
   position_ids: string[];
   white_ids: string[];
+  turns: Colour[];
 }
 
 const UNIQUE_VIOLATION = '23505';
 
 const SELECT = `select pairing.*,
     array_agg(position_id::text order by number) as position_ids,
-    array_agg(white_id order by number) as white_ids
+    array_agg(white_id order by number) as white_ids,
+    array_agg(turn order by number) as turns
   from pairing join pairing_draw on pairing_id = pairing.id`;
 
 const pairing = (row: Row): Pairing => ({
@@ -36,7 +39,11 @@ const pairing = (row: Row): Pairing => ({
   ],
   clock: { initialSeconds: row.clock_initial_seconds, incrementSeconds: row.clock_increment_seconds },
   state: row.state,
-  draws: row.position_ids.map((positionId, index) => ({ positionId, whiteId: row.white_ids[index]! })),
+  draws: row.position_ids.map((positionId, index) => ({
+    positionId,
+    whiteId: row.white_ids[index]!,
+    turn: row.turns[index]!,
+  })),
   firstMoveDeadline: row.first_move_deadline?.getTime() ?? null,
   createdAt: row.created_at.getTime(),
 });
@@ -48,9 +55,9 @@ const deadline = (at: number | null) => (at === null ? null : new Date(at));
 async function saveDraws(client: PoolClient, { id, draws }: Pairing): Promise<void> {
   for (const [index, draw] of draws.entries()) {
     await client.query(
-      `insert into pairing_draw (pairing_id, number, position_id, white_id) values ($1, $2, $3, $4)
+      `insert into pairing_draw (pairing_id, number, position_id, white_id, turn) values ($1, $2, $3, $4, $5)
        on conflict (pairing_id, number) do nothing`,
-      [id, index + 1, draw.positionId, draw.whiteId],
+      [id, index + 1, draw.positionId, draw.whiteId, draw.turn],
     );
   }
 }

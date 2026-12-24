@@ -22,7 +22,7 @@ export function pairingsContract(store: () => PairingStore, fixtures: () => Fixt
       ],
       clock: { initialSeconds: 600, incrementSeconds: 0 },
       state: 'revealed',
-      draws: [{ positionId: positions[0], whiteId: users[0] }],
+      draws: [{ positionId: positions[0], whiteId: users[0], turn: 'white' }],
       firstMoveDeadline: createdAt + 30_000,
       createdAt,
     };
@@ -44,7 +44,10 @@ export function pairingsContract(store: () => PairingStore, fixtures: () => Fixt
     const redrawn: Pairing = {
       ...first,
       players: [{ ...first.players[0], redrawUsed: true }, first.players[1]],
-      draws: [...first.draws, { positionId: fixtures().positions[1], whiteId: fixtures().users[1] }],
+      draws: [
+        ...first.draws,
+        { positionId: fixtures().positions[1], whiteId: fixtures().users[1], turn: 'black' },
+      ],
     };
     await store().update(redrawn);
     assert.deepEqual(await store().load('pairing2'), redrawn);
@@ -64,8 +67,8 @@ export function pairingsContract(store: () => PairingStore, fixtures: () => Fixt
       state: 'aborted',
       firstMoveDeadline: null,
       draws: [
-        { positionId: positions[1], whiteId: users[0] },
-        { positionId: positions[2], whiteId: users[1] },
+        { positionId: positions[1], whiteId: users[0], turn: 'white' },
+        { positionId: positions[2], whiteId: users[1], turn: 'black' },
       ],
     });
     assert.deepEqual(await store().recentPositions(users[1], 2), [positions[2], positions[1]]);

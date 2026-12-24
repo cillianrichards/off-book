@@ -2,9 +2,10 @@
 // (testing/pairings-contract.ts).
 
 import type { Band, ClockSettings } from '@off-book/protocol';
+import type { Colour } from '@off-book/rules';
 
 export type { Band };
-export type PairingState = 'revealed' | 'whiteMoved' | 'playing' | 'finished' | 'aborted';
+export type PairingState = 'revealed' | 'firstMoved' | 'playing' | 'finished' | 'aborted';
 
 export interface PairedPlayer {
   readonly userId: string;
@@ -16,6 +17,8 @@ export interface Draw {
   readonly positionId: string;
   /** Who has White in this position. */
   readonly whiteId: string;
+  /** Who is to move in the position, and so makes the first move; half the pool has Black to move. */
+  readonly turn: Colour;
 }
 
 export interface Pairing {

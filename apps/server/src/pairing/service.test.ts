@@ -16,7 +16,7 @@ const NEW = {
     { userId: 'bob', band: 'balanced' },
   ],
   clock: { initialSeconds: 600, incrementSeconds: 0 },
-  draw: { positionId: '1', whiteId: 'alice' },
+  draw: { positionId: '1', whiteId: 'alice', turn: 'white' },
 } as const;
 
 function setUp(store = new MemoryPairingStore(), time = new FakeTime()) {
@@ -63,7 +63,7 @@ describe('first-move timers', () => {
     await advance(20_000);
     await service.send('pairing1', { type: 'firstMove', userId: 'alice', draw: 1 });
     await advance(20_000);
-    assert.equal(await state(), 'whiteMoved');
+    assert.equal(await state(), 'firstMoved');
     await service.send('pairing1', { type: 'firstMove', userId: 'bob', draw: 1 });
     assert.equal(time.pending, 0);
     assert.deepEqual(done, ['start 1', 'clocks']);
@@ -73,7 +73,7 @@ describe('first-move timers', () => {
     const { service, time, advance, state } = setUp();
     await service.start(NEW);
     await advance(29_000);
-    const next = { positionId: '2', whiteId: 'bob' };
+    const next = { positionId: '2', whiteId: 'bob', turn: 'white' } as const;
     await service.send('pairing1', { type: 'abort', userId: 'alice', draw: 1, next });
     await advance(29_000);
     assert.equal(await state(), 'revealed');

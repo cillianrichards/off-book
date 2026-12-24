@@ -31,5 +31,9 @@ export async function drawPosition(
   let firstIsWhite: boolean;
   if (first.band === 'balanced') firstIsWhite = random() < 0.5;
   else firstIsWhite = (first.band === 'better') === position.evalCp > 0;
-  return { positionId: position.id, whiteId: firstIsWhite ? first.userId : second.userId };
+  return {
+    positionId: position.id,
+    whiteId: firstIsWhite ? first.userId : second.userId,
+    turn: position.turn,
+  };
 }

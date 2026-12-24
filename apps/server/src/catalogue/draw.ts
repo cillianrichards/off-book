@@ -1,5 +1,6 @@
 // The draw from the catalogue (P3-11): a random position of one band from the newest pool.
 
+import type { Colour } from '@off-book/rules';
 import type { Pool } from 'pg';
 
 /** `unbalanced` is the one set of positions both Better and Worse are played from. */
@@ -12,6 +13,8 @@ export interface CataloguePosition {
   readonly id: string;
   /** From White's point of view. */
   readonly evalCp: number;
+  /** The side to move. */
+  readonly turn: Colour;
 }
 
 export interface Catalogue {
@@ -31,8 +34,8 @@ export class PostgresCatalogue implements Catalogue {
 
   async draw(band: PoolBand, excludedIds: readonly string[]): Promise<CataloguePosition | undefined> {
     // By FEN, since a new pool version gives the same position a new id.
-    const { rows } = await this.#pool.query<{ id: string; eval_cp: number }>(
-      `select id::text, eval_cp from position
+    const { rows } = await this.#pool.query<{ id: string; eval_cp: number; turn: 'w' | 'b' }>(
+      `select id::text, eval_cp, split_part(fen, ' ', 2) as turn from position
        where pool_version = (select max(version) from pool_version)
          and (abs(eval_cp) >= $1) = $2
          and fen not in (select fen from position where id = any($3::bigint[]))
@@ -40,6 +43,8 @@ export class PostgresCatalogue implements Catalogue {
       [UNBALANCED_FROM_CP, band === 'unbalanced', excludedIds],
     );
     const [row] = rows;
-    return row === undefined ? undefined : { id: row.id, evalCp: row.eval_cp };
+    return row === undefined
+      ? undefined
+      : { id: row.id, evalCp: row.eval_cp, turn: row.turn === 'b' ? 'black' : 'white' };
   }
 }

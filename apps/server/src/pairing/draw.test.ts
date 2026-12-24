@@ -18,7 +18,7 @@ function setUp(evalCp: number) {
   const catalogue = {
     draw: async (band: PoolBand, excluded: readonly string[]) => {
       asked.push({ band, excluded });
-      return { id: '9', evalCp };
+      return { id: '9', evalCp, turn: 'black' as const };
     },
   };
   return { asked, store, catalogue };
@@ -45,7 +45,7 @@ describe('drawing a position', () => {
       const { catalogue, store, asked } = setUp(evalCp);
       const other = band === 'better' ? 'worse' : 'better';
       const draw = await drawPosition(players(band, other), { catalogue, store });
-      assert.deepEqual(draw, { positionId: '9', whiteId });
+      assert.deepEqual(draw, { positionId: '9', whiteId, turn: 'black' });
       assert.equal(asked[0]?.band, 'unbalanced');
     });
   }
@@ -61,7 +61,7 @@ describe('drawing a position', () => {
         ],
         clock: { initialSeconds: 600, incrementSeconds: 0 },
         state: 'aborted',
-        draws: [{ positionId, whiteId: userIds[0] }],
+        draws: [{ positionId, whiteId: userIds[0], turn: 'white' }],
         firstMoveDeadline: null,
         createdAt: 1,
       });

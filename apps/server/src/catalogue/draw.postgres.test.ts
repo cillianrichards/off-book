@@ -50,7 +50,11 @@ describe('the draw from the catalogue', { skip }, () => {
   });
 
   test('draws from the newest pool, by band, with the edge in Better and Worse', async () => {
-    assert.deepEqual(await catalogue.draw('balanced', []), { id: ids.get('2:level'), evalCp: 74 });
+    assert.deepEqual(await catalogue.draw('balanced', []), {
+      id: ids.get('2:level'),
+      evalCp: 74,
+      turn: 'white',
+    });
     const drawn = new Set<number>();
     for (let i = 0; i < 40; i++) drawn.add((await catalogue.draw('unbalanced', []))!.evalCp);
     assert.deepEqual(
