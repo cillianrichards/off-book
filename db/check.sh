@@ -77,7 +77,7 @@ for statement in \
   'truncate pool_version cascade' \
   'update position set eval_cp = 0' \
   'delete from position' \
-  'truncate position' \
+  'truncate position cascade' \
   'update calibration_version set points_per_pawn = 1' \
   'delete from calibration_version' \
   'truncate calibration_version'; do
