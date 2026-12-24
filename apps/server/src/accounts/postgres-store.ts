@@ -112,6 +112,24 @@ export class PostgresAccountStore implements AccountStore {
     );
   }
 
+  async consecutiveAborts(userIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    const { rows } = await this.#pool.query<{ id: string; consecutive_aborts: number }>(
+      'select id, consecutive_aborts from users where id = any($1)',
+      [userIds],
+    );
+    return new Map(rows.map(row => [row.id, row.consecutive_aborts]));
+  }
+
+  async countAbort(userId: string): Promise<void> {
+    await this.#pool.query('update users set consecutive_aborts = consecutive_aborts + 1 where id = $1', [
+      userId,
+    ]);
+  }
+
+  async resetAborts(userIds: readonly string[]): Promise<void> {
+    await this.#pool.query('update users set consecutive_aborts = 0 where id = any($1)', [userIds]);
+  }
+
   async createSession(session: {
     tokenSha256: string;
     userId: string;

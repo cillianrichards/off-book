@@ -79,6 +79,16 @@ export function accountsContract(store: () => AccountStore, made: Set<string>): 
     assert.deepEqual(await store().preferences(input.id), { autoThreefold: 'never', takeback: 'never' });
   });
 
+  test('counts consecutive aborts until they are reset', async () => {
+    const input = newUser();
+    await store().createUser(input);
+    await store().countAbort(input.id);
+    await store().countAbort(input.id);
+    assert.deepEqual([...(await store().consecutiveAborts([input.id]))], [[input.id, 2]]);
+    await store().resetAborts([input.id]);
+    assert.deepEqual([...(await store().consecutiveAborts([input.id]))], [[input.id, 0]]);
+  });
+
   test('a session names its user until it expires or is deleted', async () => {
     const input = newUser();
     await store().createUser(input);

@@ -43,6 +43,11 @@ export interface AccountStore {
   preferences(userId: string): Promise<Preferences>;
   setPreferences(userId: string, preferences: Preferences, now: number): Promise<void>;
 
+  /** Each player's consecutive aborts (P3-09), by user id. */
+  consecutiveAborts(userIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  countAbort(userId: string): Promise<void>;
+  resetAborts(userIds: readonly string[]): Promise<void>;
+
   createSession(session: {
     tokenSha256: string;
     userId: string;

@@ -128,7 +128,8 @@ A redraw is a player's first abort in a pairing and loops back to a new position
 - **Late and stale intents.** An intent names the draw it is about, so an abort sent just as the other player redraws never falls on the new position. A move or abort that arrives once the first-move timer has run out is refused, and the timeout applies, as a move arriving after a flag is not played.
 - **Disconnection.** Before Black's first move, a disconnected player simply runs out their first-move timer. During play, their clock keeps running; after a grace period the opponent may claim a win or a draw (abandonment). As in lila, the grace is 30 seconds times 1 for bullet, 2 for blitz, 4 for rapid (two minutes at 10+0) and 10 for classical, halved when the player who left is four points of material down and never under 10 seconds; a claim needs both sides to have moved, and is allowed only while it is the gone player's turn. A claimed win is a draw if the claimer could never have mated. A flag still loses unless the opponent has insufficient material, in which case it is a draw.
 - **Server restarts.** Every transition is a status change, so states and timer deadlines are saved to PostgreSQL as soon as it happens, and a restarted process resumes each pairing where it was. A first move is never lost to a crash, so the first-move timer cannot charge an abort the player did not earn. As on Lichess, a clean shutdown gives the side to move 20 seconds and the other side 10, and clock time lost to a crash is not given back.
-- **Parameters to set:** first-move timer length, and how long a seek waits before widening. The disconnection grace is lila's (D-05).
+- **First-move timer.** 30 seconds for each player. It is not time for analysis. A deadline that passes while the server is down starts again in full when it returns, so that nobody is charged for an outage.
+- **Parameters to set:** how long a seek waits before widening. The disconnection grace is lila's (D-05).
 
 ## Integrity
 
@@ -276,6 +277,8 @@ Build the riskiest part first. Whether a pool exists at all is the one question 
 **Decided (24 December 2026):** the pairing state machine refuses intents about a position since redrawn, and moves or aborts that arrive after the first-move deadline (P3-07).
 
 **Decided (24 December 2026):** a pairing whose game in play is aborted because its clock ran out while the server was down ends as Aborted, charging neither player. The outage is not their fault.
+
+**Decided (24 December 2026):** each player has 30 seconds for their first move (D-05), as Lichess gives in casual rapid games; players are not meant to spend long analysing before they play. A first-move deadline that passed while the server was down starts again in full, charging nobody (P3-09).
 
 1. **How long before a seek widens?** Too short and nobody gets the band they asked for; too long and the second player online leaves before the first is matched.
 2. **How do you concentrate players in time?** With one time control and no engine opponents, the number of people online at the same moment decides everything. Scheduled sessions, arenas or notifications when someone is seeking are the usual levers.

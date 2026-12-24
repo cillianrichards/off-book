@@ -11,6 +11,19 @@ export class MemoryAccountStore implements AccountStore {
   readonly #sessions = new Map<string, { userId: string; expiresAt: number }>();
   readonly #signUps = new Map<string, SignUp>();
   readonly #preferences = new Map<string, Preferences>();
+  readonly #aborts = new Map<string, number>();
+
+  async consecutiveAborts(userIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    return new Map(userIds.filter(id => this.#users.has(id)).map(id => [id, this.#aborts.get(id) ?? 0]));
+  }
+
+  async countAbort(userId: string): Promise<void> {
+    this.#aborts.set(userId, (this.#aborts.get(userId) ?? 0) + 1);
+  }
+
+  async resetAborts(userIds: readonly string[]): Promise<void> {
+    for (const id of userIds) this.#aborts.delete(id);
+  }
 
   async userById(id: string): Promise<User | undefined> {
     return this.#users.get(id);

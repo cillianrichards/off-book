@@ -3,6 +3,13 @@
 
 export { PostgresPairingStore } from './postgres-store.ts';
 export {
+  type AbortCounts,
+  FIRST_MOVE_MS,
+  type PairingGames,
+  PairingService,
+  type PairingServiceOptions,
+} from './service.ts';
+export {
   ABORT_LIMIT,
   type Context,
   type Effect,
