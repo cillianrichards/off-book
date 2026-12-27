@@ -90,7 +90,7 @@ export async function run(options: RunOptions): Promise<void> {
     bus,
     pairedAbort: ({ pairingId, positionId }, userId) =>
       pairings.abort(pairingId, positionId, userId).then(refused),
-    rematch: game => pairAgain(game, pairUp),
+    rematch: (game, bands) => pairAgain(game, bands, pairUp),
     ...(options.saveDelayMs === undefined ? {} : { saveDelayMs: options.saveDelayMs }),
     waitForResume: true,
     preferencesOf: userId => accounts.preferences(userId),

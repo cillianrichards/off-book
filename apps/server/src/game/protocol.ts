@@ -39,8 +39,10 @@ export function parseClientMessage(text: string): ClientMessage | undefined {
       return typeof yes === 'boolean' ? { t: 'takeback', yes } : undefined;
     }
     case 'rematch': {
-      const { yes } = value as { yes?: unknown };
-      return typeof yes === 'boolean' ? { t: 'rematch', yes } : undefined;
+      const { yes, band } = value as { yes?: unknown; band?: unknown };
+      if (yes === false) return { t: 'rematch', yes };
+      const known = band === 'balanced' || band === 'better' || band === 'worse';
+      return yes === true && known ? { t: 'rematch', yes, band } : undefined;
     }
     case 'draw': {
       const { yes } = value as { yes?: unknown };

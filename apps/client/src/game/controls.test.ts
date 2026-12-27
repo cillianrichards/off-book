@@ -144,8 +144,8 @@ test('a rematch is offered in a finished pool game while the opponent is there (
     });
   };
   assert.equal(at(undefined), 'offer');
-  assert.equal(at({ offer: 'white' }), 'offering');
-  assert.equal(at({ offer: 'black' }), 'answer');
+  assert.equal(at({ offer: { by: 'white', band: 'worse' } }), 'offering');
+  assert.equal(at({ offer: { by: 'black', band: 'worse' } }), 'answer');
   assert.equal(at({ gameId: 'wxyz5678' }, { connected: false }), 'started');
   assert.equal(at(undefined, { connected: false }), 'away');
   assert.equal(at(undefined, { status: 'aborted' }), 'none');

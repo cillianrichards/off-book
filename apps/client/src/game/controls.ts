@@ -48,7 +48,7 @@ export function rematchState(round: Round): 'none' | 'away' | 'offer' | 'offerin
   if (round.game.status !== 'finished' || round.game.pool === undefined) return 'none';
   const { offer, gameId } = round.game.rematch ?? {};
   if (gameId !== undefined) return 'started';
-  if (offer === round.you) return 'offering';
+  if (offer?.by === round.you) return 'offering';
   if (!round.opponent.connected) return 'away';
   return offer === undefined ? 'offer' : 'answer';
 }

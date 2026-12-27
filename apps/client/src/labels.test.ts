@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { TIME_CONTROL_PRESETS } from '@off-book/protocol';
+import { matchingBand, TIME_CONTROL_PRESETS } from '@off-book/protocol';
 
-import { acceptorBand, bandDescription, clockLabel, handleProblem, signInProblem } from './labels.ts';
+import { bandDescription, clockLabel, handleProblem, signInProblem } from './labels.ts';
 
 test('writes time controls as Lichess does', () => {
   assert.deepEqual(TIME_CONTROL_PRESETS.map(clockLabel), [
@@ -23,9 +23,9 @@ test('writes time controls as Lichess does', () => {
 });
 
 test('whoever accepts takes the matching band and side', () => {
-  assert.equal(acceptorBand('better'), 'worse');
-  assert.equal(acceptorBand('worse'), 'better');
-  assert.equal(acceptorBand('balanced'), 'balanced');
+  assert.equal(matchingBand('better'), 'worse');
+  assert.equal(matchingBand('worse'), 'better');
+  assert.equal(matchingBand('balanced'), 'balanced');
   assert.match(bandDescription('balanced'), /level position/);
   assert.match(bandDescription('worse'), /worse side/);
 });

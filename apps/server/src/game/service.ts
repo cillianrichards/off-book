@@ -3,7 +3,13 @@
 // service decides and tells both players.
 
 import type { Colour } from '@off-book/rules';
-import { DEFAULT_PREFERENCES, type Preferences, type Rematch } from '@off-book/protocol';
+import {
+  type Band,
+  DEFAULT_PREFERENCES,
+  matchingBand,
+  type Preferences,
+  type Rematch,
+} from '@off-book/protocol';
 
 import { errorFields, type Log } from '../log.ts';
 import type { Time, Timer } from '../time.ts';
@@ -87,10 +93,10 @@ export interface GameServiceOptions {
     userId: string,
   ) => Promise<'abortLimit' | 'notAllowed' | undefined>;
   /**
-   * Pairs the players of a finished game from the pool again (P3-15), giving the new game's id, or undefined
+   * Pairs the players of a finished game from the pool again (P3-15), in the bands they agreed, giving the new game's id, or undefined
    * if that could not be done. Without this, no rematch can be offered.
    */
-  readonly rematch?: (game: GameRecord) => Promise<string | undefined>;
+  readonly rematch?: (game: GameRecord, bands: Readonly<Record<Colour, Band>>) => Promise<string | undefined>;
   /** A player's preferences, for claiming a threefold repetition for them (P2-23); lila's defaults if absent. */
   readonly preferencesOf?: (userId: string) => Promise<Preferences>;
 }
@@ -352,7 +358,7 @@ export class GameService {
         if (entry.sockets[colour].size === 0) {
           entry.offlineSince[colour] = this.#time.now();
           // An offer stands only while its maker is there to play.
-          if (entry.rematch.offer === colour) this.#rematchChanged(entry, {});
+          if (entry.rematch.offer?.by === colour) this.#rematchChanged(entry, {});
           this.#sendTo(entry, other(colour), { t: 'opponent', ...this.#statusOf(entry, colour) });
         }
         this.#forgetIfDone(entry);
@@ -482,7 +488,7 @@ export class GameService {
         break;
       }
       case 'rematch': {
-        if (message.yes) this.#wantsRematch(entry, colour, socket);
+        if (message.yes) this.#wantsRematch(entry, colour, message.band, socket);
         else if (entry.rematch.offer !== undefined) this.#rematchChanged(entry, {});
         break;
       }
@@ -539,9 +545,10 @@ export class GameService {
     });
   }
 
-  // The rematch button (P3-15): the first press offers, the opponent's accepts, as in lila. Both are then
+  // The rematch button (P3-15): the first press offers, the opponent's accepts, as in lila. An
+  // offer names a band, so a press for anything but the matching one is a new offer, never an agreement. Both are then
   // connected, so the new game's first-move timer never starts against someone who has left.
-  #wantsRematch(entry: Entry, colour: Colour, socket: PlayerSocket): void {
+  #wantsRematch(entry: Entry, colour: Colour, band: Band, socket: PlayerSocket): void {
     const { game } = entry;
     const rematch = this.#rematch;
     // Queued, so that nothing said while a rematch is being set up can start a second.
@@ -555,13 +562,17 @@ export class GameService {
         socket.send({ t: 'rejected', reason: 'notAllowed', ply: game.ply });
         return;
       }
-      if (entry.rematch.offer !== other(colour)) {
-        this.#rematchChanged(entry, { offer: colour });
+      const { offer } = entry.rematch;
+      if (offer?.by !== other(colour) || offer.band !== matchingBand(band)) {
+        this.#rematchChanged(entry, { offer: { by: colour, band } });
         return;
       }
       let gameId: string | undefined;
       try {
-        gameId = await rematch(game.toRecord());
+        gameId = await rematch(
+          game.toRecord(),
+          colour === 'white' ? { white: band, black: offer.band } : { white: offer.band, black: band },
+        );
       } catch (error) {
         this.#log.error('a rematch failed', { game: game.id, ...errorFields(error) });
       }

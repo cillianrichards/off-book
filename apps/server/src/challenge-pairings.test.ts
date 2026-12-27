@@ -24,14 +24,20 @@ async function table(band: Band = 'balanced') {
   const bus = new Bus<GameEvent>(silentLog);
   const gameStore = new MemoryGameStore();
   const store = new MemoryPairingStore();
-  const pool = { left: 9, drawn: [] as string[], excluded: [] as (readonly string[])[] };
+  const pool = {
+    left: 9,
+    drawn: [] as string[],
+    excluded: [] as (readonly string[])[],
+    bands: [] as string[],
+  };
   const catalogue: Catalogue = {
-    async draw(_band, excludedIds) {
+    async draw(drawnBand, excludedIds) {
       if (pool.left === 0) return undefined;
       pool.left -= 1;
       const id = String(pool.drawn.length + 1);
       pool.drawn.push(id);
       pool.excluded.push(excludedIds);
+      pool.bands.push(drawnBand);
       return { id, evalCp: 150, turn: 'white' };
     },
   };
@@ -40,7 +46,7 @@ async function table(band: Band = 'balanced') {
     log: silentLog,
     store: gameStore,
     bus,
-    rematch: game => pairAgain(game, pairUp),
+    rematch: (game, bands) => pairAgain(game, bands, pairUp),
   });
   const pairings = new PairingService({
     time,
@@ -104,15 +110,16 @@ async function table(band: Band = 'balanced') {
   return { games, store, pool, id, alice, bob, player };
 }
 
-const YES = { t: 'rematch', yes: true };
+const yes = (band: Band) => ({ t: 'rematch', yes: true, band });
+const YES = yes('balanced');
 const NO = { t: 'rematch', yes: false };
 
 test('an agreed rematch is a fresh pairing: a new position, both redraws, the same bands and clock', async () => {
   const { games, store, pool, id, alice, bob } = await table('better');
   await alice.say({ t: 'resign' });
-  await alice.say(YES);
-  assert.deepEqual(bob.heard(), [{ t: 'rematch', offer: 'white' }]);
-  await bob.say(YES);
+  await alice.say(yes('better'));
+  assert.deepEqual(bob.heard(), [{ t: 'rematch', offer: { by: 'white', band: 'better' } }]);
+  await bob.say(yes('worse'));
   const [told] = bob.heard();
   assert.ok(told?.gameId);
   assert.equal(alice.heard().at(-1)?.gameId, told.gameId);
@@ -132,6 +139,43 @@ test('an agreed rematch is a fresh pairing: a new position, both redraws, the sa
     pairing.players.map(player => player.redrawUsed),
     [false, false],
   );
+});
+
+test('a rematch may be in another band, which the opponent must agree to by name', async () => {
+  const { games, pool, alice, bob } = await table('better');
+  await alice.say({ t: 'resign' });
+  await alice.say(yes('worse'));
+  assert.deepEqual(bob.heard(), [{ t: 'rematch', offer: { by: 'white', band: 'worse' } }]);
+  // Bob asks for the side he had, which is not what Alice offered: it replaces her offer.
+  await bob.say(yes('worse'));
+  assert.deepEqual(alice.heard().at(-1), { t: 'rematch', offer: { by: 'black', band: 'worse' } });
+  assert.equal(pool.drawn.length, 1, 'nothing agreed yet');
+  await alice.say(yes('better'));
+  const kept = alice.heard().at(-1)?.gameId;
+  assert.ok(kept);
+  assert.deepEqual((await games.record(kept))?.pool?.bands, { white: 'better', black: 'worse' });
+
+  const swapped = await table('better');
+  await swapped.alice.say({ t: 'resign' });
+  await swapped.alice.say(yes('worse'));
+  await swapped.bob.say(yes('better'));
+  const gameId = swapped.bob.heard().at(-1)?.gameId;
+  assert.ok(gameId);
+  // The positions here favour White, so the player who chose Worse now has Black.
+  const next = await swapped.games.record(gameId);
+  assert.deepEqual(next?.players, { white: 'bob', black: 'alice' });
+  assert.deepEqual(next.pool?.bands, { white: 'better', black: 'worse' });
+});
+
+test('a rematch can move from Better and Worse to Balanced', async () => {
+  const { games, pool, alice, bob } = await table('better');
+  await alice.say({ t: 'resign' });
+  await alice.say(YES);
+  await bob.say(YES);
+  const gameId = bob.heard().at(-1)?.gameId;
+  assert.ok(gameId);
+  assert.deepEqual((await games.record(gameId))?.pool?.bands, { white: 'balanced', black: 'balanced' });
+  assert.deepEqual(pool.bands, ['unbalanced', 'balanced']);
 });
 
 test('pressing again after a rematch is agreed only leads to the same game', async () => {
@@ -175,7 +219,7 @@ test('a player who reconnects sees the offer standing', async () => {
   assert.ok(joined.ok);
   const socket = new FakeSocket();
   joined.attach(socket);
-  assert.deepEqual(socket.of('state')[0]?.game.rematch, { offer: 'white' });
+  assert.deepEqual(socket.of('state')[0]?.game.rematch, { offer: { by: 'white', band: 'balanced' } });
 });
 
 test('if no position is left, the offer ends and nobody is moved', async () => {

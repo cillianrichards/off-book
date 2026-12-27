@@ -4,10 +4,10 @@
 
 import { useEffect, useState } from 'react';
 
-import type { ChallengeView } from '@off-book/protocol';
+import { type ChallengeView, matchingBand } from '@off-book/protocol';
 
 import { type Account, getJson, postJson, signInUrl } from './api.ts';
-import { acceptorBand, bandDescription, clockLabel } from './labels.ts';
+import { bandDescription, clockLabel } from './labels.ts';
 import { PrivacyNote } from './PrivacyNote.tsx';
 
 const OPEN_POLL_MS = 2000;
@@ -62,7 +62,7 @@ export function ChallengePage({
     };
   }, [meeting]);
 
-  const viewerBand = yours ? challenge.band : acceptorBand(challenge.band);
+  const viewerBand = yours ? challenge.band : matchingBand(challenge.band);
   const link = `${location.origin}/${challenge.id}`;
 
   const accept = async () => {

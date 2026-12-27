@@ -135,7 +135,7 @@ export function GamePage({ id }: { readonly id: string }) {
       if (
         document.visibilityState === 'hidden' &&
         current !== undefined &&
-        current.game.rematch?.offer === current.you
+        current.game.rematch?.offer?.by === current.you
       )
         connection.current?.send({ t: 'rematch', yes: false });
     };

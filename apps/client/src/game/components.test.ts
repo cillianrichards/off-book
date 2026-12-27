@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer, type ViteDevServer } from 'vite';
 
 import { STANDARD_FEN } from '@off-book/rules';
-import type { GameView } from '@off-book/protocol';
+import type { GameView, Rematch } from '@off-book/protocol';
 
 import { boardConfig } from './board-config.ts';
 import { playMove, positionOf, roundFromState } from './round.ts';
@@ -34,6 +34,7 @@ const game = (overrides: Partial<GameView> = {}): GameView => ({
 
 describe('the game page’s parts', () => {
   let vite: ViteDevServer;
+  let RematchControls: typeof import('./RematchControls.tsx').RematchControls;
   let Reveal: typeof import('./Reveal.tsx').Reveal;
   let MoveList: typeof import('./MoveList.tsx').MoveList;
   let Promotion: typeof import('./Promotion.tsx').Promotion;
@@ -50,6 +51,9 @@ describe('the game page’s parts', () => {
     ({ Promotion } = (await vite.ssrLoadModule(
       '/src/game/Promotion.tsx',
     )) as typeof import('./Promotion.tsx'));
+    ({ RematchControls } = (await vite.ssrLoadModule(
+      '/src/game/RematchControls.tsx',
+    )) as typeof import('./RematchControls.tsx'));
     ({ Reveal } = (await vite.ssrLoadModule('/src/game/Reveal.tsx')) as typeof import('./Reveal.tsx'));
     ({ Clock } = (await vite.ssrLoadModule('/src/game/Clock.tsx')) as typeof import('./Clock.tsx'));
     ({ Result } = (await vite.ssrLoadModule('/src/game/Result.tsx')) as typeof import('./Result.tsx'));
@@ -134,6 +138,29 @@ describe('the game page’s parts', () => {
     assert.match(html, /2 aborts left/);
     assert.match(render(0), /disabled="">Abort game</);
     assert.doesNotMatch(render(2, false), /<button/);
+  });
+
+  test('a rematch defaults to the side just played, and an offer says which side it gives (P3-15)', () => {
+    const render = (rematch: Rematch | undefined) =>
+      renderToStaticMarkup(
+        createElement(RematchControls, {
+          round: {
+            you: 'white',
+            opponent: { connected: true },
+            game: game({
+              status: 'finished',
+              pool: { positionId: '1', version: 1, bands: { white: 'better', black: 'worse' } },
+              ...(rematch === undefined ? {} : { rematch }),
+            }),
+          },
+          send: () => {},
+        }),
+      );
+    assert.match(render(undefined), /class="choice chosen" aria-pressed="true">Better</);
+    assert.match(render(undefined), />Rematch<\/button>/);
+    const answering = render({ offer: { by: 'black', band: 'better' } });
+    assert.match(answering, /You would get the worse side/);
+    assert.match(answering, />Accept</);
   });
 
   test('the move list numbers from the FEN and marks the latest move', () => {

@@ -9,11 +9,6 @@ export function clockLabel(clock: ClockSettings): string {
   return `${shown}+${clock.incrementSeconds}`;
 }
 
-/** The band and side whoever accepts a challenge will play (P3-12). */
-export function acceptorBand(creatorBand: Band): Band {
-  return creatorBand === 'better' ? 'worse' : creatorBand === 'worse' ? 'better' : 'balanced';
-}
-
 /** What a band means for a player, in a few words. */
 export function bandDescription(band: Band): string {
   if (band === 'balanced') return 'a level position, under 0.75 either way, with colours by coin toss';

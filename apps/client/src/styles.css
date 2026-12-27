@@ -939,3 +939,12 @@ h1 {
 .reveal p {
   margin: 0;
 }
+
+/* The rematch offer under the result (P3-15). */
+.rematch {
+  margin: 0.75rem 0;
+}
+
+.rematch p {
+  margin: 0;
+}

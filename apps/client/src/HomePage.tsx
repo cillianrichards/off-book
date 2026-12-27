@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { type Band, type ClockSettings, TIME_CONTROL_PRESETS } from '@off-book/protocol';
 
 import { type Account, postJson, signInUrl } from './api.ts';
-import { bandDescription, clockLabel, signInProblem } from './labels.ts';
+import { BandChoice } from './BandChoice.tsx';
+import { clockLabel, signInProblem } from './labels.ts';
 import { PrivacyNote } from './PrivacyNote.tsx';
 
 export function HomePage({ account }: { readonly account: Account | undefined }) {
@@ -27,12 +28,6 @@ export function HomePage({ account }: { readonly account: Account | undefined })
   }
   return <NewChallenge />;
 }
-
-const BANDS: readonly { readonly band: Band; readonly label: string }[] = [
-  { band: 'better', label: 'Better' },
-  { band: 'balanced', label: 'Balanced' },
-  { band: 'worse', label: 'Worse' },
-];
 
 function NewChallenge() {
   const [clock, setClock] = useState<ClockSettings>({ initialSeconds: 600, incrementSeconds: 0 });
@@ -79,22 +74,7 @@ function NewChallenge() {
         </div>
       </fieldset>
 
-      <fieldset className="choices">
-        <legend>Your position</legend>
-        <div className="colour-row">
-          {BANDS.map(option => (
-            <button
-              key={option.band}
-              type="button"
-              className={option.band === band ? 'choice chosen' : 'choice'}
-              aria-pressed={option.band === band}
-              onClick={() => setBand(option.band)}>
-              {option.label}
-            </button>
-          ))}
-        </div>
-        <p className="muted small">You get {bandDescription(band)}.</p>
-      </fieldset>
+      <BandChoice legend="Your position" band={band} onChoose={setBand} />
 
       {problem !== undefined && <p className="problem">{problem}</p>}
       <button type="button" className="button primary" disabled={busy} onClick={() => void create()}>

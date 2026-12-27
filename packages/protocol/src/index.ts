@@ -38,6 +38,11 @@ export interface ClockView extends ClockSettings, ClockReading {}
 /** A player's band: the side of the pool they chose (D-13). */
 export type Band = 'balanced' | 'better' | 'worse';
 
+/** The band and side a player's opponent takes: Balanced meets Balanced, and Better meets Worse. */
+export function matchingBand(band: Band): Band {
+  return band === 'better' ? 'worse' : band === 'worse' ? 'better' : 'balanced';
+}
+
 /** What a game from the pool records about where it started (P3-13). */
 export interface GamePool {
   readonly positionId: string;
@@ -90,9 +95,10 @@ export interface GameView {
   readonly rematch?: Rematch;
 }
 
-/** The player offering a rematch, then the game it became. */
+/** The offer standing, if any, then the game it became. */
 export interface Rematch {
-  readonly offer?: Colour;
+  /** Who offers, and the band and side they would play: their opponent would take the matching one. */
+  readonly offer?: { readonly by: Colour; readonly band: Band };
   readonly gameId?: string;
 }
 
@@ -114,8 +120,13 @@ export type ClientMessage =
   | { readonly t: 'moretime' }
   /** The takeback button (P2-25): proposes one, or accepts the opponent's; `yes: false` withdraws or declines. */
   | { readonly t: 'takeback'; readonly yes: boolean }
-  /** The rematch button (P3-15): offers one, or accepts the opponent's; `yes: false` withdraws or declines. */
-  | { readonly t: 'rematch'; readonly yes: boolean }
+  /**
+   * The rematch button (P3-15), with the band and side the sender would play: accepts the opponent's offer if
+   * it is for the matching one, and otherwise makes an offer in its place.
+   */
+  | { readonly t: 'rematch'; readonly yes: true; readonly band: Band }
+  /** Withdraws a rematch offer, or declines the opponent's. */
+  | { readonly t: 'rematch'; readonly yes: false }
   /** Asks for the whole game again, as a client does when the plies it was sent skip one (P2-09). */
   | { readonly t: 'resync' }
   /** Claims the game from an opponent who has left it (P2-10). */
