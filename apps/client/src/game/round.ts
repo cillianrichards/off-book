@@ -24,6 +24,8 @@ export type Effect =
   | { readonly type: 'send'; readonly message: ClientMessage }
   /** Both players agreed to a rematch: go to it (P3-15). */
   | { readonly type: 'goTo'; readonly gameId: string }
+  /** The connection came back while first moves are awaited, so ask again how long is left (P3-14). */
+  | { readonly type: 'refreshReveal' }
   /** It is now the player's turn, so a premove waiting on the board can be played. */
   | { readonly type: 'playPremove' };
 
@@ -239,14 +241,18 @@ function reconnected(
 ): { round: Round; effects: Effect[] } {
   const fresh = roundFromState(message);
   const { pending } = round;
-  if (pending === undefined || message.game.status !== 'started') return { round: fresh, effects: [] };
+  const { pool, status, ply } = message.game;
+  // A restart gives a first-move timer that ran out meanwhile its full time again, with no other sign of it.
+  const effects: Effect[] =
+    pool !== undefined && status === 'started' && ply < 2 ? [{ type: 'refreshReveal' }] : [];
+  if (pending === undefined || status !== 'started') return { round: fresh, effects };
   if (message.game.ply === pending.ply && message.game.turn === message.you) {
     return {
       round: { ...fresh, pending },
-      effects: [{ type: 'send', message: { t: 'move', ply: pending.ply, uci: pending.uci } }],
+      effects: [...effects, { type: 'send', message: { t: 'move', ply: pending.ply, uci: pending.uci } }],
     };
   }
-  return { round: fresh, effects: [] };
+  return { round: fresh, effects };
 }
 
 function withoutPending(round: Round): Round {

@@ -67,6 +67,9 @@ export function GamePage({ id }: { readonly id: string }) {
   const [history, setHistory] = useState<History>(LIVE);
   const latestHistory = useRef<History>(LIVE);
 
+  // Counts reconnections during the reveal, each of which asks for its facts again.
+  const [reconnections, setReconnections] = useState(0);
+
   const showHistory = useCallback((next: History) => {
     // Leaving the live position drops a premove, which could not be seen being played.
     if (latestHistory.current.ply === undefined && next.ply !== undefined) board.current?.cancelPremove();
@@ -83,6 +86,7 @@ export function GamePage({ id }: { readonly id: string }) {
     for (const effect of effects) {
       if (effect.type === 'sound') play(effect.sound);
       else if (effect.type === 'send') connection.current?.send(effect.message);
+      else if (effect.type === 'refreshReveal') setReconnections(count => count + 1);
       else if (effect.type === 'goTo') location.assign(`/${effect.gameId}`);
       // A player looking back has no premove: it was dropped when they stepped back.
       else if (board.current !== undefined && !isLookingBack(latestHistory.current, next)) {
@@ -199,7 +203,8 @@ export function GamePage({ id }: { readonly id: string }) {
     [send],
   );
 
-  // A game from the pool: the facts for the reveal, asked for again whenever a move is made or the game ends.
+  // A game from the pool: the facts for the reveal, asked for again whenever a move is made, the game ends
+  // or the connection comes back.
   const [reveal, setReveal] = useState<{ view: RevealView; receivedAt: number } | undefined>(undefined);
   const [evalCp, setEvalCp] = useState<number | undefined>(undefined);
   const positionId = round?.game.pool?.positionId;
@@ -225,7 +230,7 @@ export function GamePage({ id }: { readonly id: string }) {
     return () => {
       stale = true;
     };
-  }, [id, positionId, ply, gameStatus]);
+  }, [id, positionId, ply, gameStatus, reconnections]);
 
   const position = useMemo(
     () => (round === undefined ? undefined : positionAt(round, viewedPly(history, round))),

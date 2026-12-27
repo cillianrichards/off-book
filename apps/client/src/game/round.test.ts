@@ -212,3 +212,18 @@ test('a rematch offer is kept with the game, and an agreed rematch sends the pla
   const agreed = applyMessage(offered.round, { t: 'rematch', gameId: 'wxyz5678' });
   assert.deepEqual(agreed.effects, [{ type: 'goTo', gameId: 'wxyz5678' }]);
 });
+
+test('coming back while first moves are awaited in a pool game asks for the time left again (P3-14)', () => {
+  const pool = { positionId: '1', version: 1, bands: { white: 'balanced', black: 'balanced' } } as const;
+  const back = (overrides: Partial<GameView>) =>
+    applyMessage(state({ pool }), {
+      t: 'state',
+      you: 'white',
+      game: view(overrides),
+      opponent: { connected: true },
+    }).effects;
+  assert.deepEqual(back({ pool }), [{ type: 'refreshReveal' }]);
+  assert.deepEqual(back({ pool, ply: 2, moves: ['e4', 'e5'] }), [], 'both have moved');
+  assert.deepEqual(back({ pool, status: 'aborted', termination: 'aborted' }), []);
+  assert.deepEqual(back({}), [], 'not from the pool');
+});
