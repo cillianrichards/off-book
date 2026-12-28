@@ -130,7 +130,7 @@ Exit test: pool v1 is published, with every band intended for launch clearing D-
 
 ## Phase 4 — Calibration and ratings
 
-Exit test: on Lichess 10+0 games, actual score tracks predicted score in every eval bucket and rating tier closely enough that no tier is an obvious farm. Every rated game shows the offset, calibration version and expected score it was rated with, and rebuilding from `RatingEvent` reproduces the `Rating` table exactly. "Closely enough" needs a number (D-07), and the Lichess data is weaker evidence than it looks (D-08): the decisive check is P6-02 on Off Book's own games.
+Exit test: every rated game shows the offset, calibration version and expected score it was rated with, and rebuilding from `RatingEvent` reproduces the `Rating` table exactly. The comparison with Lichess games is a sanity check before launch, not part of this test (decided 28 December 2026): the decisive check is P6-02 on Off Book's own games.
 
 **Calibration v1**
 
@@ -139,7 +139,7 @@ Exit test: on Lichess 10+0 games, actual score tracks predicted score in every e
 - [ ] **P4-03 Validation dataset.** Lichess 10+0 rated games with both ratings, the result, and the comparison position re-evaluated with the pinned engine settings. The dumps' `%eval` comments come from other engine versions and depths, so are not reused. *Needs P1-01, P1-03, P1-02's PGN reader, D-08.*
 - [ ] **P4-04 Calibration report.** Actual against predicted score by eval bucket and rating tier, with sample sizes and confidence intervals. Built to be rerun: the monthly check (P6-02) is the same table on Off Book's own games.
 - [ ] **P4-05 Publish calibration v1.** One constant, 64 points per pawn, as calibration v1: a file committed to the repository (`calibration/v1.json`), which is its record and is never edited, loaded into `CalibrationVersion` the same way as a pool. Each game pins the version current when it starts. Done when a reset database is rebuilt from the file alone.
-- [ ] **P4-06 Calibration exit decision.** Pass, or launch with per-tier constants as v1.
+- [ ] **P4-06 Calibration sanity check.** Before launch, read P4-04's report for gross errors. If there is one, decide what to change, per-tier constants in v1 being one option. *Needs D-07.*
 
 **Ratings**
 
@@ -230,7 +230,7 @@ Settle D-01, D-02 and the outbox half of D-03 at the start of Phase 2 (P2-00); e
 
 - [ ] **D-05 Live parameters.** First-move timer, disconnection grace, seek wait before widening (the doc's open question 1), recent-position exclusion window, pair-throttle limit, lag-compensation cap, high-deviation threshold. Decided 8 November 2026: the lag-compensation cap and disconnection grace are lila's (P2-07, P2-10). Decided 24 December 2026: the first-move timer is 30 seconds and the exclusion window each player's last 300 positions. The rest are open.
 - [x] **D-06 Pool depth.** Decided 24 November 2026: at least 600 positions in Balanced and in Better and Worse, after the filters, for the Phase 1 and Phase 3 exit tests. Two players on ten games a day, with each other's recent positions excluded, need about 600 neither has seen in a month (D-05 sets the window). If a band falls short, the likely next step is crawling Lichess players' games above a rating floor, beyond the masters database.
-- [ ] **D-07 Calibration tolerance.** Largest acceptable gap between actual and predicted score, and minimum games per cell.
+- [ ] **D-07 Calibration tolerance.** What gap between actual and predicted score counts as a gross error in the sanity check (P4-06), and minimum games per cell.
 
 **Design questions**
 

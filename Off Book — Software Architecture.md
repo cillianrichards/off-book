@@ -73,7 +73,7 @@ The known weakness is that one curve covers every player, while strong players c
 
 **Calibration loop**
 
-1. Launch with one constant, 64 points per pawn, as calibration v1. Each calibration version's record is a small file committed to the repository and never edited; like a pool, it is loaded into PostgreSQL rather than kept only there. Before launch, check it against Lichess 10+0 games by eval bucket and rating tier.
+1. Launch with one constant, 64 points per pawn, as calibration v1. Each calibration version's record is a small file committed to the repository and never edited; like a pool, it is loaded into PostgreSQL rather than kept only there. Before launch, compare it with Lichess 10+0 games by eval bucket and rating tier, as a sanity check for gross errors; the test that counts is the monthly one on Off Book's own games.
 2. Each month, compare actual with predicted score in a table by band and rating tier. A persistent gap is a farmable edge.
 3. If a tier drifts, give it its own constant and publish calibration vN+1. It applies to new games only and is still one explainable number per tier.
 
@@ -193,7 +193,7 @@ Build the riskiest part first. Whether a pool exists at all is the one question 
 1. **Pool feasibility.** Collect rare positions from masters games, analyse them with the pinned engine, apply the eval ceiling and stability filters, and count positions per band. Exit test: Balanced and Better and Worse each hold at least 600 positions (D-06).
 2. **Playable chess.** Client, server-authoritative game service, challenge links, PGN export with custom start, analysis board; unrated games from any FEN. A milestone, not a product: only the developer plays it, and nothing is built that only standard-position play needs.
 3. **Off Book play.** Pool v1 published; the pairing state machine with reveal, redraw and abort; games drawn from the pool.
-4. **Calibration and ratings.** Calibration v1 at 64 points per pawn, checked against Lichess 10+0 results across eval buckets and rating tiers; event-sourced Glicko-2 with the offset, rating history and per-game rating breakdown.
+4. **Calibration and ratings.** Calibration v1 at 64 points per pawn, with a pre-launch sanity check against Lichess 10+0 results; event-sourced Glicko-2 with the offset, rating history and per-game rating breakdown.
 5. **Lobby and integrity basics.** Seeks with bands and sides, pair throttling, collusion flags, void-and-replay. Launch follows.
 6. **Scale and refine.** Engine-assistance analysis, recalibration on own data, opponent rating ranges, quick-pair, native wrappers.
 
@@ -300,3 +300,5 @@ Build the riskiest part first. Whether a pool exists at all is the one question 
 **Decided (24 December 2026):** a rematch is as if the two players had been drawn against each other again (D-20, P3-15): a new pairing with a new position, a redraw each, the usual first-move timers and the usual charge for aborting. This replaces the rule of 27 November, which followed Lichess in replaying the position with colours swapped: that needed a pairing with no redraw, an exemption from the recent-position exclusion, and a second game from a position both had just studied, which is what drawing positions exists to avoid. The cost is that a rematch no longer gives each player both sides. Each player keeps their band unless they agree on another (27 December 2026), and in Balanced colour is a fresh coin toss. As on Lichess it is offered and accepted from the result screen of a finished game, not an aborted one. An offer stands only while its maker is on the page, so the new timer never starts against someone who has left; offers are held in memory, like the others.
 
 **Decided (27 December 2026):** the player offering a rematch may choose its band (P3-15, D-20). The default is the band and side they have just played, so Better stays Better; Balanced, Better or Worse can be picked instead, and the opponent takes the matching one. The offer tells the opponent which side they would get. Accepting names that side back to the server, so if the offer has changed in the meantime, or both players offer at once with sides that do not match, the later press becomes a new offer and nobody is put into a game they did not agree to.
+
+**Decided (28 December 2026):** the comparison of calibration v1 with Lichess 10+0 games is a sanity check before launch, looking for gross errors, not an exit test for Phase 4. Lichess games are confounded as test data (D-08), and the decisive check is the monthly one on Off Book's own games (P6-02).
