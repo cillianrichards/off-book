@@ -154,6 +154,7 @@ Exit test: every rated game shows the offset, calibration version and expected s
 - [ ] **P4-15 Rating explanation.** On the reveal screen and game page: side, eval, points and expected score. It must show the number Glicko-2 actually used (D-11).
 - [ ] **P4-16 History and breakdown.** Rating chart over time; per game, rating and deviation before and after, offset and calibration version.
 - [ ] **P4-17 Void and replay.** Voids a game and re-folds the affected events, each with its own pinned calibration. *Needs D-12.*
+- [ ] **P4-18 Rated games.** Games are rated by default (decided 28 December 2026): a game records whether it is rated, its PGN and pages say so, and the takeback preference "in casual games only" refuses takebacks in it. Open: time controls other than 10+0, and whether a casual game can be chosen.
 
 ## Phase 5 — Lobby and integrity basics
 

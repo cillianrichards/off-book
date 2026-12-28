@@ -301,4 +301,6 @@ Build the riskiest part first. Whether a pool exists at all is the one question 
 
 **Decided (27 December 2026):** the player offering a rematch may choose its band (P3-15, D-20). The default is the band and side they have just played, so Better stays Better; Balanced, Better or Worse can be picked instead, and the opponent takes the matching one. The offer tells the opponent which side they would get. Accepting names that side back to the server, so if the offer has changed in the meantime, or both players offer at once with sides that do not match, the later press becomes a new offer and nobody is put into a game they did not agree to.
 
+**Decided (28 December 2026):** games are rated by default (P4-18). Still open: whether this covers time controls other than 10+0, which are unrated under the decision of 16 December 2026, and whether players can choose a casual game.
+
 **Decided (28 December 2026):** the comparison of calibration v1 with Lichess 10+0 games is a sanity check before launch, looking for gross errors, not an exit test for Phase 4. Lichess games are confounded as test data (D-08), and the decisive check is the monthly one on Off Book's own games (P6-02).
